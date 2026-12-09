@@ -44,7 +44,7 @@ export default function PublicInterview() {
     </div>,
   )
 
-  const place = d.mode === 'online' ? (d.meeting_url ? 'Online (videollamada)' : 'Online (la empresa te enviará el enlace)') : [d.address, d.comuna].filter(Boolean).join(', ')
+  const place = d.mode === 'online' ? (d.meeting_url ? (d.status === 'confirmada' ? 'Videollamada' : 'Videollamada (verás el enlace al confirmar)') : 'Videollamada (la empresa te enviará el enlace)') : [d.address, d.comuna].filter(Boolean).join(', ')
   const cal = calendarLinks({ title: `Entrevista con ${d.company}${d.job_title ? ` · ${d.job_title}` : ''}`, start: d.starts_at, end: d.ends_at,
     location: d.mode === 'online' ? d.meeting_url || 'Online' : place, details: d.notes || '' })
   const status = {

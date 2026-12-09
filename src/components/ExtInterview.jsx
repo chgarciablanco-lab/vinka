@@ -173,7 +173,7 @@ function ProposeForm({ eid, companyId, name, replacing, onDone }) {
                 <span>{fmtDayShort(s.starts_at)} · {fmtTime(s.starts_at)}</span><span className="text-xs">{s.mode === 'online' ? 'Online' : 'Presencial'}</span>
               </button>))}</div>
       ) : (<>
-        <div className="grid grid-cols-[1fr_auto] gap-2">
+        <div className="grid grid-cols-[1fr_112px] gap-2">
           <Field label="Día y hora (Chile)"><input className="input" type="datetime-local" required value={f.when} onChange={set('when')} /></Field>
           <Field label="Duración"><select className="input" value={f.minutes} onChange={set('minutes')}>{[20, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m} min</option>)}</select></Field>
         </div>
