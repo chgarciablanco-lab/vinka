@@ -65,20 +65,21 @@ export default function AtsLanding() {
       </header>
 
       {/* Portada */}
-      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-10 lg:grid-cols-[1.05fr_1fr] lg:pt-16">
-        <div className="flex flex-col gap-5">
-          <span className="self-start rounded-full bg-[#F7F0FB] px-3 py-1 text-[13px] font-semibold text-[#6B2E8F]">Software de reclutamiento y selección para empresas</span>
-          <h1 className="font-display text-[34px] font-bold leading-[1.1] md:text-[48px]">Contrata mejor y más rápido, <span className="text-rosa-accion">con todo tu equipo</span>.</h1>
-          <p className="max-w-xl text-[17px] leading-relaxed text-tinta-3">Para pymes, empresas y consultoras de Chile. Publica, recibe postulaciones de todos tus canales en un solo proceso, entrevista y envía la oferta sin planillas ni correos sueltos.</p>
-          <div className="flex flex-col gap-3 sm:flex-row">
+      {/* En computador el inicio va centrado y el tablero aparece justo debajo de los botones; en celular, texto y capturas de teléfono */}
+      <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-14 pt-10 md:pb-6 md:pt-8">
+        <div className="flex flex-col gap-5 md:items-center md:gap-4 md:text-center">
+          <span className="self-start rounded-full bg-[#F7F0FB] md:self-center px-3 py-1 text-[13px] font-semibold text-[#6B2E8F]">Software de reclutamiento y selección para empresas</span>
+          <h1 className="font-display text-[34px] font-bold leading-[1.1] md:text-[44px]">Contrata mejor y más rápido, <span className="text-rosa-accion">con todo tu equipo</span>.</h1>
+          <p className="max-w-2xl text-[17px] leading-relaxed text-tinta-3">Para pymes, empresas y consultoras de Chile. Publica, recibe postulaciones de todos tus canales en un solo proceso, entrevista y envía la oferta sin planillas ni correos sueltos.</p>
+          <div className="flex flex-col gap-3 sm:flex-row md:justify-center">
             <button onClick={demo} className="btn sm:w-auto sm:px-7">Solicitar demo</button>
             <button onClick={trial} className="btn-sec sm:w-auto sm:px-6">Probar gratis 30 días</button>
           </div>
           <span className="text-[13px] text-tinta-3">Sin tarjeta. Al terminar la prueba sigues en el plan Gratis sin perder tus datos.</span>
-          <a href="#video" className="flex items-center gap-2 self-start text-[14px] font-semibold text-rosa-texto"><Svg name="video" size={18} />Ver cómo funciona (54 s)</a>
+          <a href="#video" className="flex items-center gap-2 self-start text-[14px] font-semibold text-rosa-texto md:self-center"><Svg name="video" size={18} />Ver cómo funciona (54 s)</a>
         </div>
         {/* Capturas reales del ATS con datos de demostración */}
-        <figure className="relative mx-auto flex w-full max-w-lg items-end justify-center gap-3">
+        <figure className="relative mx-auto flex w-full max-w-lg items-end justify-center gap-3 md:hidden">
           {[['e_proceso', 'rotate-[-4deg] translate-y-4'], ['e_vacante', 'z-10 scale-105'], ['e_agenda', 'rotate-[4deg] translate-y-4']].map(([img, cls]) => (
             <img key={img} src={`/media/tut/${img}.jpg`} alt="" className={`w-[31%] rounded-[18px] border-4 border-white shadow-[0_20px_50px_rgba(48,37,56,.18)] ${cls}`} loading="lazy" />
           ))}
@@ -87,17 +88,16 @@ export default function AtsLanding() {
       </section>
 
       {/* Captura real: tablero en computador, Panel de pendientes en celular */}
-      <section className="bg-white py-12">
+      <section className="bg-white py-12 md:bg-transparent md:pb-14 md:pt-0">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-5">
-          <div className="flex flex-col gap-2 md:items-center md:text-center">
-            <h2 className="font-display text-[26px] font-bold leading-tight md:text-[32px]">Así trabajas en VINKA ATS</h2>
+          <div className="flex flex-col gap-2 md:hidden">
+            <h2 className="font-display text-[26px] font-bold leading-tight">Así trabajas en VINKA ATS</h2>
             <p className="max-w-2xl text-[15px] leading-relaxed text-tinta-3">
-              <span className="hidden md:inline">Cada vacante tiene su tablero: ves a todas las personas por etapa y las avanzas con un clic.</span>
-              <span className="md:hidden">Al entrar, el Panel te dice qué falta: quién espera respuesta, qué guardaste para decidir y qué entrevistas vienen.</span>
+              <span>Al entrar, el Panel te dice qué falta: quién espera respuesta, qué guardaste para decidir y qué entrevistas vienen.</span>
             </p>
           </div>
           <AppShot desk="/media/portada/ats-escritorio.webp?v=1" mob="/media/portada/ats-movil.webp?v=1"
-            alt="Captura de VINKA ATS: tablero de selección en computador y Panel de pendientes en celular" caption="Captura de VINKA ATS con datos de demostración" />
+            alt="Captura de VINKA ATS: tablero de selección en computador y Panel de pendientes en celular" caption={<><span className="hidden md:inline">Cada vacante tiene su tablero: ves a todas las personas por etapa y las avanzas con un clic. </span>Captura de VINKA ATS con datos de demostración</>} />
         </div>
       </section>
 

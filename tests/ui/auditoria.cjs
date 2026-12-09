@@ -59,6 +59,28 @@ const hired = { match_id: M, job_id: JOB, job_title: 'Ejecutivo/a de ventas', co
     out.push('oferta sin fecha límite: «vigente hasta que Nova Retail la retire» y fecha de envío: ' + (/vigente hasta que Nova Retail la retire/.test(t) && /11 de noviembre/.test(t)))
     await ctx.close() }
 
+  // 2c) Oferta vencida: qué ve la persona (Intereses y carta) y qué ve la empresa (carta), antes y después del proceso de cada hora
+  { const OF = '56565656-5656-5656-5656-565656565656'
+    const base = { id: OF, match_id: M, job_id: JOB, candidate_id: UID, position: 'Ejecutivo/a de ventas', salary: 700000, salary_type: 'liquido', contract: 'indefinido', schedule: 'completa', expires_on: '2026-11-20', created_at: '2026-11-11T12:00:00Z', letter: {} }
+    const letter = (status, isCand) => ({ offer: { ...base, status }, company: { display_name: 'Nova Retail' }, candidate: { first_name: 'Carla' }, is_candidate: isCand, can_manage: !isCand })
+    // Persona, ya marcada como vencida
+    let ctx = await ctxFor(b, { ...cand, offers: [{ ...base, status: 'vencida' }] }, { my_onboarding: hidden, my_matches: [{ ...hired, stage: 'oferta', can_schedule: false }], offer_letter: letter('vencida', true) }, []); let p = await page(ctx)
+    await go(p, '/intereses'); await p.getByRole('button', { name: /Matches/ }).click().catch(() => {}); await p.waitForTimeout(400)
+    const ti = await p.locator('body').innerText()
+    await go(p, '/ofertas/' + OF); const tc = await p.locator('body').innerText()
+    out.push('oferta vencida, persona: Intereses dice «La oferta venció», la carta explica qué hacer y no deja aceptar: ' + (/La oferta venció/.test(ti) && !/Tienes una carta oferta/.test(ti) && /Esta oferta venció sin respuesta\. Escríbele a la empresa por el chat/.test(tc) && await p.getByRole('button', { name: 'Aceptar oferta' }).count() === 0))
+    await ctx.close()
+    // Persona, vencida por fecha pero el proceso de cada hora aún no la marca
+    ctx = await ctxFor(b, cand, { my_onboarding: hidden, offer_letter: letter('enviada', true) }, []); p = await page(ctx)
+    await go(p, '/ofertas/' + OF); const te = await p.locator('body').innerText()
+    out.push('oferta vencida por fecha, antes del proceso de cada hora: la persona ve que venció y no puede aceptar: ' + (/Esta oferta venció el [^.]*20 de noviembre/.test(te) && await p.getByRole('button', { name: 'Aceptar oferta' }).count() === 0))
+    await ctx.close()
+    // Empresa
+    ctx = await ctxFor(b, { __company: CO, profiles: { id: UID, role: 'company', first_name: 'Olga', last_name: 'D' } }, { my_onboarding: hidden, my_companies: [{ company_id: CO, role: 'owner', inherited: false, companies: { id: CO, display_name: 'Nova Retail', verification_status: 'verified', kind: 'empresa' } }], offer_letter: letter('vencida', false) }, []); p = await page(ctx)
+    await go(p, '/ofertas/' + OF); const tk = await p.locator('body').innerText()
+    out.push('oferta vencida, empresa: «Venció sin respuesta» y el botón «Editar y reenviar» a la ficha de la persona: ' + (/Venció sin respuesta\. Puedes editarla y reenviarla/.test(tk) && await p.locator(`a[href="/vacantes/${JOB}/candidato/${UID}?oferta=editar"]`).count() === 1))
+    await ctx.close() }
+
   // 3) Empresa: el acceso dice «postulaciones» y el tablero «personas en el tablero»; Plan y uso muestra los cupos por separado
   { const company = { id: CO, display_name: 'Nova Retail', kind: 'empresa', parent_id: null, verification_status: 'verified', slug: 'nova', clients: 0, managed_by: null }
     const plan = { id: 'pyme', name: 'Pyme', price_clp: 29990, max_active_jobs: 5, max_members: 3, ai_monthly: 200, promo_credits: 1, promo_days: 7, report_monthly: 10, disc_monthly: 30 }

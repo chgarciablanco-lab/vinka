@@ -129,6 +129,12 @@ const shot = async (p, path) => { await p.evaluate(() => { window.scrollTo(0, 0)
       const cur = await img.evaluate((e) => ({ src: e.currentSrc, ok: e.complete && e.naturalWidth > 0, w: e.getBoundingClientRect().width }))
       const want = mobile ? `${land}-movil` : `${land}-escritorio`, other = mobile ? `${land}-escritorio` : `${land}-movil`
       p.off('request', onReq)
+      if (land === 'ats') {
+        await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200)
+        const top = await p.locator('picture img').first().evaluate((e) => Math.round(e.getBoundingClientRect().top))
+        const phones = await p.locator('img[src*="/media/tut/e_vacante"]').first().isVisible()
+        out.push(`[${label}] ATS: ${mobile ? 'en celular el inicio conserva las capturas de teléfono' : `en computador el tablero empieza a ${top} px, dentro de la primera pantalla, sin las capturas de teléfono`}: ` + (mobile ? phones : (top < 520 && !phones)))
+      }
       out.push(`[${label}] ${name}: muestra la captura ${mobile ? 'vertical' : 'horizontal'} (${Math.round(cur.w)} px de ancho), cargada, sin descargar la otra, con nota de demostración: `
         + (cur.src.includes(want) && cur.ok && got.some((u) => u.includes(want)) && !got.some((u) => u.includes(other)) && (mobile ? cur.w <= 270 : cur.w >= 800)
           && /con datos de demostración/.test(await p.locator('picture').first().locator('xpath=ancestor::figure').innerText())))
