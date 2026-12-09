@@ -238,13 +238,13 @@ begin
     -- La postulación avanza a Entrevista si estaba antes en el proceso
     update external_applicants set stage = 'entrevista', stage_changed_at = now() where id = e.id and stage in ('nuevo', 'contactado');
     perform notify_users(company_staff(i.company_id, array['owner', 'admin', 'recruiter']), 'ext_interview_confirmed',
-      who || ' confirmó su entrevista', fmt_cl_long(i.starts_at), '/vacantes/' || i.job_id || '/externo/' || e.id, false);
+      who || ' confirmó su entrevista', fmt_cl_long(i.starts_at), '/vacantes/' || i.job_id || '/externo/' || e.id, true);
     return 'confirmada';
   elsif p_action = 'otro' then
     update external_interviews set status = 'pide_otro', candidate_note = note, responded_at = now(), updated_at = now() where id = i.id;
     update interview_slots set status = 'open' where id = i.slot_id and status = 'booked' and starts_at > now();
     perform notify_users(company_staff(i.company_id, array['owner', 'admin', 'recruiter']), 'ext_interview_other',
-      who || ' pide otro horario', coalesce(nullif(note, ''), 'No puede el ' || fmt_cl_long(i.starts_at)), '/vacantes/' || i.job_id || '/externo/' || e.id, false);
+      who || ' pide otro horario', coalesce(nullif(note, ''), 'No puede el ' || fmt_cl_long(i.starts_at)), '/vacantes/' || i.job_id || '/externo/' || e.id, true);
     return 'pide_otro';
   end if;
   raise exception 'Respuesta no válida';
