@@ -20,7 +20,7 @@ const day = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('es-CL', { 
 const waPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 9 && d.startsWith('9') ? '56' + d : d.length === 11 && d.startsWith('56') ? d : '' }
 const waOffer = (o, name, company) => `Hola ${String(name || '').split(' ')[0]}, te escribo de ${company || 'la empresa'}. Te enviamos una carta oferta para el cargo de ${o.position}. Puedes verla y responderla aquí (no necesitas crear cuenta): ${extLink(o.path)}`
 
-export function ExtOfferCard({ eid, name, phone, company, job, canManage, onChange }) {
+export function ExtOfferCard({ eid, name, phone, company, job, canManage, closed, onChange }) {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   const [form, setForm] = useState(false)
@@ -102,7 +102,7 @@ export function ExtOfferCard({ eid, name, phone, company, job, canManage, onChan
       ) : (
         <div className="flex flex-col gap-2">
           <span className="text-sm text-tinta-2">Envía la carta formal. {name.split(' ')[0]} la ve y la acepta desde un enlace, sin crear cuenta.</span>
-          {canManage && <button className="btn-sm h-11 bg-rosa-accion text-white" onClick={() => { setPrev(null); setForm(true) }}>Enviar carta oferta</button>}
+          {canManage && !closed && <button className="btn-sm h-11 bg-rosa-accion text-white" onClick={() => { setPrev(null); setForm(true) }}>Enviar carta oferta</button>}
         </div>
       )}
       {past.length > 0 && (
@@ -116,7 +116,7 @@ export function ExtOfferCard({ eid, name, phone, company, job, canManage, onChan
           ))}
         </div>
       )}
-      {canManage && last && ['aceptada', 'retirada'].includes(last.status) && (
+      {canManage && !closed && last && ['aceptada', 'retirada'].includes(last.status) && (
         <button className="self-start py-1 text-sm font-semibold text-rosa-texto" onClick={() => { setPrev(null); setForm(true) }}>Enviar una nueva carta</button>
       )}
 

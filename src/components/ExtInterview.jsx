@@ -22,7 +22,7 @@ export function waText(iv, name, company) {
   return `Hola ${String(name || '').split(' ')[0]}, te escribo de ${company || 'la empresa'}. Te proponemos una entrevista el ${fmtDayLong(iv.starts_at).toLowerCase()} a las ${fmtTime(iv.starts_at)}. Confirma o pide otro horario aquí (no necesitas crear cuenta): ${extLink(iv.path)}`
 }
 
-export function ExtInterviewCard({ eid, name, phone, company, companyId, canManage, onChange }) {
+export function ExtInterviewCard({ eid, name, phone, company, companyId, canManage, closed, onChange }) {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   const [form, setForm] = useState(false)
@@ -54,6 +54,8 @@ export function ExtInterviewCard({ eid, name, phone, company, companyId, canMana
     const iv = (list || []).find((r) => r.id === res.id); if (iv) setMail({ iv, m: iv.mails[0], fresh: true })
   }
   if (rows == null) return null
+  // Proceso terminado (contratado/a o descartado/a) sin entrevistas: no hay nada que proponer
+  if (closed && !active && past.length === 0) return null
 
   return (
     <div className="card flex flex-col gap-3 p-4" data-testid="ext-interview">
@@ -89,8 +91,8 @@ export function ExtInterviewCard({ eid, name, phone, company, companyId, canMana
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <span className="text-sm text-tinta-2">Propón un día y hora. {name.split(' ')[0]} lo confirma o pide otro desde un enlace, sin crear cuenta.</span>
-          {canManage && <button className="btn-sm h-11 bg-rosa-accion text-white" onClick={() => setForm(true)}><Svg name="calendar" size={18} className="mr-1.5" />Proponer entrevista</button>}
+          <span className="text-sm text-tinta-2">{closed ? 'El proceso de ' + name.split(' ')[0] + ' ya terminó.' : <>Propón un día y hora. {name.split(' ')[0]} lo confirma o pide otro desde un enlace, sin crear cuenta.</>}</span>
+          {canManage && !closed && <button className="btn-sm h-11 bg-rosa-accion text-white" onClick={() => setForm(true)}><Svg name="calendar" size={18} className="mr-1.5" />Proponer entrevista</button>}
         </div>
       )}
       {past.length > 0 && (

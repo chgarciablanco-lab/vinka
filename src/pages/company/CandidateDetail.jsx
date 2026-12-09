@@ -400,6 +400,7 @@ export default function CandidateDetail({ panel }) {
   const [job, setJob] = useState(null)
   const [err, setErr] = useState('')
   const [tab, setTab] = useState('perfil')
+  const topRef = useRef(null)
   const [toast, setToast] = useState('')
   const [moveOpen, setMoveOpen] = useState(false)
   const [msgOpen, setMsgOpen] = useState(false)
@@ -433,6 +434,7 @@ export default function CandidateDetail({ panel }) {
   const e = ext ? d.external : null
   const name = ext ? e.full_name : c.name
   const stage = ext ? e.col : d.match ? d.match.stage : 'postulante'
+  const closed = ['contratado', 'descartado'].includes(stage)
   const stageColor = (COLUMNAS.find((x) => x[0] === stage) || [])[2]
   const item = ext ? { kind: 'externo', id: eid, name } : { kind: d.kind, id: cid, name }
 
@@ -460,6 +462,7 @@ export default function CandidateDetail({ panel }) {
 
   return (
     <div className={`mx-auto flex min-h-full w-full flex-col bg-[#FAF7F9] pb-10 ${panel ? '' : 'max-w-md lg:max-w-4xl'}`}>
+      <div ref={topRef} />
       <div className="safe-t sticky top-0 z-10 border-b border-[#EEE3EA] bg-white px-3 pb-0">
         <div className="flex items-center gap-1">
           {panel
@@ -472,14 +475,15 @@ export default function CandidateDetail({ panel }) {
           <WithDot p={pres[cid]} size={14}><Avatar text={name.split(' ').slice(0, 2).map((w) => w[0]).join('').toUpperCase()} color="#302538" size={52} round /></WithDot>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate font-display text-[19px] font-semibold">{name}</span>
-            <span className="truncate text-sm text-tinta-2">{(ext ? e.headline : c.headline) || '—'}</span>
+            {/* Sin cuenta no hay titular: en su lugar, cómo contactarla (sin guion vacío) */}
+            {(ext ? e.headline || e.email || e.phone : c.headline || '—') && <span className="truncate text-sm text-tinta-2">{ext ? e.headline || e.email || e.phone : c.headline || '—'}</span>}
             {!ext && <PresenceLine p={pres[cid]} />}
             <span className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: stageColor }}><span className="h-2 w-2 rounded-full" style={{ background: stageColor }} />{colLabel(stage)}{ext && ` · ${e.source || 'Otro portal'}`}</span>
           </div>
         </div>
         <div className="flex gap-1 overflow-x-auto">
           {TABS.filter(([k]) => !(ext && (k === 'ia' || k === 'informe')) && !(collab && !['perfil', 'historial'].includes(k))).map(([k, l]) => (
-            <button key={k} onClick={() => setTab(k)} className={`h-11 shrink-0 border-b-2 px-2.5 text-sm font-semibold ${tab === k ? 'border-rosa-accion text-rosa-texto' : 'border-transparent text-tinta-3'}`}>
+            <button key={k} onClick={() => { setTab(k); topRef.current?.scrollIntoView({ block: 'start' }) }} className={`h-11 shrink-0 border-b-2 px-2.5 text-sm font-semibold ${tab === k ? 'border-rosa-accion text-rosa-texto' : 'border-transparent text-tinta-3'}`}>
               {l}{k === 'notas' && d.notes.length ? ` (${d.notes.length})` : k === 'evaluacion' && d.evaluations.length ? ` (${d.evaluations.length})` : ''}
             </button>
           ))}
@@ -499,10 +503,11 @@ export default function CandidateDetail({ panel }) {
             {d.match && !d.match.closed && <button className="btn-sm h-11 border border-naranja bg-naranja-palido text-naranja-texto" onClick={() => { setEditOffer(!!d.offer && d.offer.status !== 'aceptada'); setOfferOpen(true) }}>{d.offer && d.offer.status !== 'aceptada' ? 'Editar carta oferta' : 'Carta oferta'}</button>}
           </div>
         )}
-        {ext && !collab && <ExtInterviewCard eid={eid} name={name} phone={e.phone} company={company?.display_name} companyId={d.job.company_id} canManage={canManage} onChange={saved} />}
-        {ext && !collab && <ExtOfferCard eid={eid} name={name} phone={e.phone} company={company?.display_name} job={job} canManage={canManage} onChange={saved} />}
-        {d.offer && <OfferSummary o={d.offer} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} />}
 
+        {/* Entrevista y carta oferta van solo en Perfil: así, al tocar otra pestaña, su contenido aparece de inmediato arriba */}
+        {tab === 'perfil' && ext && !collab && <ExtInterviewCard eid={eid} name={name} phone={e.phone} company={company?.display_name} companyId={d.job.company_id} canManage={canManage} closed={closed} onChange={saved} />}
+        {tab === 'perfil' && ext && !collab && <ExtOfferCard eid={eid} name={name} phone={e.phone} company={company?.display_name} job={job} canManage={canManage} closed={closed} onChange={saved} />}
+        {tab === 'perfil' && d.offer && <OfferSummary o={d.offer} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} />}
         {collab && !ext && <SuggestBox jobId={jobId} candidateId={cid} />}
         {tab === 'perfil' && !ext && (
           <div className="flex flex-col gap-4">
