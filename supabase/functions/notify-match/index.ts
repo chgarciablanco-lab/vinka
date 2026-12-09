@@ -235,6 +235,8 @@ async function deliver(cfg: any, key: string, to: string, subject: string, html:
   const st = await sendEmail(cfg, key, demo, `[Demo → ${who}] ${subject}`, h, `[Correo de demostración: VINKA lo enviaría a ${who}]\n\n${text}`, replyTo)
   return st === 'enviado' ? 'demo' : st
 }
+// Cada público recibe enlaces a su propia dirección: empresas y asesores a VINKA ATS, postulantes a VINKA Empleo
+const appFor = (cfg: any, who: 'company' | 'candidate') => String((who === 'company' ? cfg.app_url_company : cfg.app_url_candidate) || cfg.app_url)
 // Las cuentas de prueba (@example.com) no reciben correo, salvo en modo demostración, donde sirven para ver cada aviso
 const skipTest = (cfg: any, to: string) => !demoTo(cfg) && to.endsWith('@example.com')
 
@@ -261,7 +263,7 @@ Deno.serve(async (req) => {
       if (!e) return new Response('not found', { status: 404 })
       const company = (e as any).companies?.display_name || 'Una empresa'
       const job = (e as any).jobs?.title || 'una vacante'
-      const link = `${cfg.app_url}/invitacion/${e.invite_token}`
+      const link = `${appFor(cfg, 'candidate')}/invitacion/${e.invite_token}`
       const html = shell(body(p(`Hola ${esc(e.full_name.split(' ')[0])},`, 'margin-bottom:12px') +
         h1(`${esc(company)} te invita a continuar tu proceso en VINKA`) +
         p(`Postulaste a <b>${esc(job)}</b> y ${esc(company)} ahora gestiona sus procesos de selección en VINKA. Si aceptas, podrás conversar directamente con la empresa y elegir el horario de tu entrevista desde tu celular.`) +
@@ -282,7 +284,7 @@ Deno.serve(async (req) => {
       const { data: who } = await sb.from('profiles').select('first_name, last_name').eq('id', i.invited_by).maybeSingle()
       const inviter = who ? `${who.first_name} ${who.last_name}`.trim() : 'Alguien de tu equipo'
       const ROLE: Record<string, string> = { admin: 'Administrador/a: gestiona vacantes, equipo y vitrina', recruiter: 'Reclutador/a: gestiona vacantes y candidatos', viewer: 'Evaluador/a: ve candidatos, evalúa y comenta' }
-      const link = `${cfg.app_url}/equipo/unirse/${i.token}`
+      const link = `${appFor(cfg, 'company')}/equipo/unirse/${i.token}`
       const html = shell(body(h1(`${esc(inviter)} te invitó al equipo de ${esc(company)} en VINKA`) +
         p(`VINKA es la plataforma donde ${esc(company)} recibe postulantes, agenda entrevistas y toma decisiones de contratación en equipo.`) +
         rows([['Empresa', company], ['Tu rol', ROLE[i.role] || i.role], ['Correo', i.email]]) +
@@ -308,7 +310,7 @@ Deno.serve(async (req) => {
       const { data: m } = await sb.from('email_outbox').select('*').eq('id', payload.id).single()
       if (!m) return new Response('not found', { status: 404 })
       const { data: co } = m.company_id ? await sb.from('companies').select('display_name').eq('id', m.company_id).maybeSingle() : { data: null }
-      const link = m.link_path ? cfg.app_url + m.link_path : ''
+      const link = m.link_path ? appFor(cfg, 'candidate') + m.link_path : ''
       const paras = String(m.body || '').split(/\n{2,}/).map((t: string) => p(esc(t).replace(/\n/g, '<br>'), 'margin-bottom:12px')).join('')
       const html = shell(body(paras + (link ? btn(link, 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')),
         `Recibes este correo porque postulaste a una vacante de ${esc(co?.display_name || 'una empresa')}, que gestiona su proceso en VINKA. No necesitas crear una cuenta.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', m.subject)
@@ -342,13 +344,14 @@ Deno.serve(async (req) => {
     // 2) Correo con diseño
     let emailStatus: string | null = null
     if (n.send_email) {
-      const { data: prof } = await sb.from('profiles').select('first_name, email_notifications').eq('id', n.user_id).single()
+      const { data: prof } = await sb.from('profiles').select('first_name, email_notifications, role').eq('id', n.user_id).single()
+      const app = appFor(cfg, prof?.role === 'candidate' ? 'candidate' : 'company')
       const { data: u } = await sb.auth.admin.getUserById(n.user_id)
       const to = u?.user?.email || ''
       if (!prof?.email_notifications) emailStatus = 'desactivado'
       else if (!to || skipTest(cfg, to)) emailStatus = 'cuenta_de_prueba'
       else if (!RESEND) emailStatus = 'sin_configurar'
-      else emailStatus = await deliver(cfg, RESEND, to, n.title, await render(n, prof?.first_name || '', cfg.app_url), `${n.title}\n\n${n.body}\n\n${cfg.app_url + n.url}`)
+      else emailStatus = await deliver(cfg, RESEND, to, n.title, await render(n, prof?.first_name || '', app), `${n.title}\n\n${n.body}\n\n${app + n.url}`)
       await sb.from('notifications').update({ email_status: emailStatus }).eq('id', n.id)
     }
     return Response.json({ pushed, away, email: emailStatus })

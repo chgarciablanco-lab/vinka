@@ -24,8 +24,9 @@ Deno.serve(async (req) => {
   const { data, error } = await sb.rpc('calendar_feed', { p_token: t })
   if (error || !data) return new Response('Enlace no válido', { status: 404 })
   const { data: cfg } = await sb.rpc('get_push_config')
-  const app = cfg?.app_url || 'https://vinka-alpha.vercel.app'
   const company = data.role === 'company'
+  // Enlaces a la dirección de cada público: empresas a VINKA ATS, postulantes a VINKA Empleo
+  const app = (company ? cfg?.app_url_company : cfg?.app_url_candidate) || cfg?.app_url || 'https://vinka-alpha.vercel.app'
 
   const lines = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//VINKA//Entrevistas//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
