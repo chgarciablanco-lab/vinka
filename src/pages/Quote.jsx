@@ -58,6 +58,7 @@ export default function Quote() {
           <Field label="Tu nombre"><input className="input" required maxLength={120} value={f.contact_name} onChange={set('contact_name')} autoComplete="name" /></Field>
           <Field label="Empresa"><input className="input" required maxLength={160} value={f.company_name} onChange={set('company_name')} autoComplete="organization" /></Field>
           <Field label="Correo"><input className="input" type="email" required maxLength={160} value={f.email} onChange={set('email')} autoComplete="email" /></Field>
+          <Field label="Comentario (opcional)"><textarea className="textarea h-24" maxLength={2000} value={f.message} onChange={set('message')} placeholder="Qué te gustaría ver en la demo, cuántas vacantes manejan, horario que te acomoda…" /></Field>
         </>) : (<>
         <fieldset className="flex flex-col gap-2"><legend className="label mb-1">Motivo</legend>
           <div className="grid grid-cols-2 gap-2">{REASONS.map(([k, l]) => (
