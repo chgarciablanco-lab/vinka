@@ -15,6 +15,7 @@ import { PresenceLine, WithDot } from '../../components/Presence'
 import { pl } from '../../lib/text'
 import { SuggestBox } from '../community/Community'
 import { ExtInterviewCard } from '../../components/ExtInterview'
+import { ExtOfferCard } from '../../components/ExtOffer'
 
 const fmtDate = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const fmtDT = (d) => `${new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })} · ${fmtTime(d)}`
@@ -269,7 +270,7 @@ function Tags({ tags, companyId, subjectId, canManage, onChange }) {
 }
 
 /* ---------- Carta oferta (empresa) ---------- */
-export function OfferForm({ open, onClose, matchId, job, onSent, candidateName, prev }) {
+export function OfferForm({ open, onClose, matchId, externalId, job, onSent, candidateName, prev }) {
   const { company, profile } = useAuth()
   const [f, setF] = useState({})
   const [L, setL] = useState({})
@@ -297,10 +298,12 @@ export function OfferForm({ open, onClose, matchId, job, onSent, candidateName, 
     if (!f.position?.trim()) { setView('editar'); return setErr('Indica el cargo.') }
     if (!L.signer_name?.trim() || !L.signer_title?.trim()) { setView('editar'); return setErr('Indica el nombre y el cargo de quien firma la carta.') }
     setBusy(true)
-    const { error } = await supabase.rpc('send_offer', { p_match: matchId, p: { ...f, salary: f.salary ? String(f.salary) : '', letter } })
+    const p = { ...f, salary: f.salary ? String(f.salary) : '', letter }
+    // Postulante sin cuenta: la carta va por enlace personal (ext_offer_send); con cuenta, como siempre
+    const { data, error } = externalId ? await supabase.rpc('ext_offer_send', { p_external: externalId, p }) : await supabase.rpc('send_offer', { p_match: matchId, p })
     setBusy(false)
     if (error) return setErr(errMsg(error))
-    onSent()
+    onSent(data)
   }
   return (
     <Sheet open={open} onClose={onClose} title={prev ? 'Editar y reenviar carta oferta' : 'Carta oferta'} wide>
@@ -497,6 +500,7 @@ export default function CandidateDetail({ panel }) {
           </div>
         )}
         {ext && !collab && <ExtInterviewCard eid={eid} name={name} phone={e.phone} company={company?.display_name} companyId={d.job.company_id} canManage={canManage} onChange={saved} />}
+        {ext && !collab && <ExtOfferCard eid={eid} name={name} phone={e.phone} company={company?.display_name} job={job} canManage={canManage} onChange={saved} />}
         {d.offer && <OfferSummary o={d.offer} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} />}
 
         {collab && !ext && <SuggestBox jobId={jobId} candidateId={cid} />}

@@ -83,6 +83,7 @@ const Offer = lz(() => import('./pages/candidate/Offer'))
 const PublicCompany = lz(() => import('./pages/PublicJobs'), 'PublicCompany')
 const PublicJob = lz(() => import('./pages/PublicJobs'), 'PublicJob')
 const PublicInterview = lz(() => import('./pages/PublicInterview'))
+const PublicOffer = lz(() => import('./pages/PublicOffer'))
 const Compare = lz(() => import('./pages/company/Compare'))
 const Automations = lz(() => import('./pages/company/Automations'))
 const Plan = lz(() => import('./pages/company/Plan'))
@@ -174,6 +175,7 @@ export default function App() {
     <Route key="pubco" path="/empleos/:slug" element={<PublicCompany />} />,
     <Route key="pubjob" path="/empleo/:id" element={<PublicJob />} />,
     <Route key="pubiv" path="/entrevista/:token" element={<PublicInterview />} />,
+    <Route key="puboffer" path="/oferta/:token" element={<PublicOffer />} />,
     <Route key="help" path="/ayuda" element={<Help />} />,
     <Route key="quote" path="/cotizar" element={<Quote />} />,
     <Route key="p-empleo" path="/portada/empleo" element={<EmpleoLanding />} />,

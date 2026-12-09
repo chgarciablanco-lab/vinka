@@ -312,7 +312,7 @@ Deno.serve(async (req) => {
       const { data: co } = m.company_id ? await sb.from('companies').select('display_name').eq('id', m.company_id).maybeSingle() : { data: null }
       const link = m.link_path ? appFor(cfg, 'candidate') + m.link_path : ''
       const paras = String(m.body || '').split(/\n{2,}/).map((t: string) => p(esc(t).replace(/\n/g, '<br>'), 'margin-bottom:12px')).join('')
-      const html = shell(body(paras + (link ? btn(link, 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')),
+      const html = shell(body(paras + (link ? btn(link, String(m.kind).startsWith('ext_offer') ? 'Ver y responder la carta oferta' : 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')),
         `Recibes este correo porque postulaste a una vacante de ${esc(co?.display_name || 'una empresa')}, que gestiona su proceso en VINKA. No necesitas crear una cuenta.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', m.subject)
       // Sin modo demostración el correo sigue simulado: no se envía a la persona
       const status = !demoTo(cfg) ? 'simulado' : !RESEND ? 'sin_configurar' : await deliver(cfg, RESEND, m.to_email, m.subject, html, `${m.body}${link ? '\n\n' + link : ''}`)
