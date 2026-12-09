@@ -1,6 +1,7 @@
 // Despacha avisos de VINKA: push a cada teléfono del usuario y correo con diseño (Resend).
 // Lo llama un trigger de la tabla notifications con un secreto compartido: { kind: 'notification', id }
-// También acepta { kind: 'samples', to } para enviar correos de muestra con datos de prueba.
+// También acepta { kind: 'samples', to } para enviar correos de muestra con datos de prueba, y { kind: 'outbox', id } para
+// los correos simulados del ATS. Con la clave «email_redirect_to» todos los correos van a esa dirección (modo demostración).
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
@@ -222,6 +223,21 @@ async function sendEmail(cfg: any, key: string, to: string, subject: string, htm
   return r.ok ? 'enviado' : `error_${r.status}`
 }
 
+/* Modo demostración: mientras VINKA no tenga dominio de correo verificado, la clave «email_redirect_to» desvía TODOS
+   los correos a esa dirección, indicando a quién iban. Sin la clave, cada correo va a su destinatario real. */
+const demoTo = (cfg: any) => String(cfg.email_redirect_to || '').trim()
+async function deliver(cfg: any, key: string, to: string, subject: string, html: string, text: string, replyTo = '') {
+  const demo = demoTo(cfg)
+  if (!demo) return await sendEmail(cfg, key, to, subject, html, text, replyTo)
+  const who = to || 'sin correo registrado'
+  const banner = `<div style="background:#FFF4E8;border-bottom:1px solid #F5C892;padding:12px 16px;${B};font-size:13px;line-height:1.5;color:#4A2A00;text-align:center"><b>Correo de demostración.</b> VINKA lo enviaría a <b>${esc(who)}</b>. Te llega a ti porque aún no hay dominio de correo propio.</div>`
+  const h = html.replace(/<body([^>]*)>/, `<body$1>${banner}`)
+  const st = await sendEmail(cfg, key, demo, `[Demo → ${who}] ${subject}`, h, `[Correo de demostración: VINKA lo enviaría a ${who}]\n\n${text}`, replyTo)
+  return st === 'enviado' ? 'demo' : st
+}
+// Las cuentas de prueba (@example.com) no reciben correo, salvo en modo demostración, donde sirven para ver cada aviso
+const skipTest = (cfg: any, to: string) => !demoTo(cfg) && to.endsWith('@example.com')
+
 Deno.serve(async (req) => {
   try {
     const { data: cfg } = await sb.rpc('get_push_config')
@@ -253,8 +269,8 @@ Deno.serve(async (req) => {
         btn(link, 'Aceptar y continuar') +
         note('Crear tu cuenta es gratis. Si no te interesa, ignora este correo: no crearemos ninguna cuenta con tus datos.')),
         `Recibes este correo porque postulaste a una vacante de ${esc(company)}, que te invitó a VINKA.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', `${company} te invita a continuar tu proceso`)
-      const status = !e.email ? 'sin_correo' : e.email.endsWith('@example.com') ? 'cuenta_de_prueba' : !RESEND ? 'sin_configurar'
-        : await sendEmail(cfg, RESEND, e.email, `${company} te invita a continuar tu proceso en VINKA`, html, `${company} te invita a continuar tu proceso para ${job} en VINKA: ${link}`)
+      const status = !e.email ? 'sin_correo' : skipTest(cfg, e.email) ? 'cuenta_de_prueba' : !RESEND ? 'sin_configurar'
+        : await deliver(cfg, RESEND, e.email, `${company} te invita a continuar tu proceso en VINKA`, html, `${company} te invita a continuar tu proceso para ${job} en VINKA: ${link}`)
       await sb.from('external_applicants').update({ invite_status: status }).eq('id', e.id)
       return Response.json({ invite: status })
     }
@@ -272,8 +288,8 @@ Deno.serve(async (req) => {
         rows([['Empresa', company], ['Tu rol', ROLE[i.role] || i.role], ['Correo', i.email]]) +
         btn(link, 'Unirme al equipo') + note('La invitación vence en 30 días. Si no esperabas este correo, puedes ignorarlo.')),
         `Recibes este correo porque ${esc(inviter)} te invitó a ${esc(company)} en VINKA.`, 'VINKA Company', `Únete al equipo de ${company}`)
-      const status = i.email.endsWith('@example.com') ? 'cuenta_de_prueba' : !RESEND ? 'sin_configurar'
-        : await sendEmail(cfg, RESEND, i.email, `${inviter} te invitó al equipo de ${company} en VINKA`, html, `${inviter} te invitó al equipo de ${company} en VINKA: ${link}`)
+      const status = skipTest(cfg, i.email) ? 'cuenta_de_prueba' : !RESEND ? 'sin_configurar'
+        : await deliver(cfg, RESEND, i.email, `${inviter} te invitó al equipo de ${company} en VINKA`, html, `${inviter} te invitó al equipo de ${company} en VINKA: ${link}`)
       return Response.json({ member_invite: status })
     }
     /* Respuesta de VINKA a una cotización pedida desde la web */
@@ -282,10 +298,24 @@ Deno.serve(async (req) => {
       if (!q) return new Response('not found', { status: 404 })
       const paras = String(q.reply_body || '').split(/\n{2,}/).map((t: string) => p(esc(t).replace(/\n/g, '<br>'), 'margin-bottom:12px')).join('')
       const html = shell(body(paras), `Puedes responder directamente a este correo o escribir a <a href="mailto:contacto@vinka.cl" style="color:#B0245F">contacto@vinka.cl</a>.<br>Recibes este mensaje porque pediste una cotización en VINKA.`, 'VINKA Company', q.reply_subject)
-      const status = q.email.endsWith('@example.com') ? 'cuenta_de_prueba' : !RESEND ? 'sin_configurar'
-        : await sendEmail(cfg, RESEND, q.email, q.reply_subject, html, q.reply_body, 'contacto@vinka.cl')
+      const status = skipTest(cfg, q.email) ? 'cuenta_de_prueba' : !RESEND ? 'sin_configurar'
+        : await deliver(cfg, RESEND, q.email, q.reply_subject, html, q.reply_body, 'contacto@vinka.cl')
       await sb.from('quote_requests').update({ reply_status: status }).eq('id', q.id)
       return Response.json({ quote_reply: status })
+    }
+    /* Correo simulado del ATS (por ejemplo, la entrevista sin cuenta): en modo demostración llega al administrador */
+    if (payload.kind === 'outbox') {
+      const { data: m } = await sb.from('email_outbox').select('*').eq('id', payload.id).single()
+      if (!m) return new Response('not found', { status: 404 })
+      const { data: co } = m.company_id ? await sb.from('companies').select('display_name').eq('id', m.company_id).maybeSingle() : { data: null }
+      const link = m.link_path ? cfg.app_url + m.link_path : ''
+      const paras = String(m.body || '').split(/\n{2,}/).map((t: string) => p(esc(t).replace(/\n/g, '<br>'), 'margin-bottom:12px')).join('')
+      const html = shell(body(paras + (link ? btn(link, 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')),
+        `Recibes este correo porque postulaste a una vacante de ${esc(co?.display_name || 'una empresa')}, que gestiona su proceso en VINKA. No necesitas crear una cuenta.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', m.subject)
+      // Sin modo demostración el correo sigue simulado: no se envía a la persona
+      const status = !demoTo(cfg) ? 'simulado' : !RESEND ? 'sin_configurar' : await deliver(cfg, RESEND, m.to_email, m.subject, html, `${m.body}${link ? '\n\n' + link : ''}`)
+      await sb.from('email_outbox').update({ delivered_to: demoTo(cfg) || null, delivery_status: status, delivered_at: new Date().toISOString() }).eq('id', m.id)
+      return Response.json({ outbox: status })
     }
     if (payload.kind !== 'notification') return Response.json({ skipped: payload.kind })
 
@@ -316,9 +346,9 @@ Deno.serve(async (req) => {
       const { data: u } = await sb.auth.admin.getUserById(n.user_id)
       const to = u?.user?.email || ''
       if (!prof?.email_notifications) emailStatus = 'desactivado'
-      else if (!to || to.endsWith('@example.com')) emailStatus = 'cuenta_de_prueba'
+      else if (!to || skipTest(cfg, to)) emailStatus = 'cuenta_de_prueba'
       else if (!RESEND) emailStatus = 'sin_configurar'
-      else emailStatus = await sendEmail(cfg, RESEND, to, n.title, await render(n, prof?.first_name || '', cfg.app_url), `${n.title}\n\n${n.body}\n\n${cfg.app_url + n.url}`)
+      else emailStatus = await deliver(cfg, RESEND, to, n.title, await render(n, prof?.first_name || '', cfg.app_url), `${n.title}\n\n${n.body}\n\n${cfg.app_url + n.url}`)
       await sb.from('notifications').update({ email_status: emailStatus }).eq('id', n.id)
     }
     return Response.json({ pushed, away, email: emailStatus })

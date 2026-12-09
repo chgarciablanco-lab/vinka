@@ -111,6 +111,9 @@ begin
   perform pg_temp.act(oth); select count(*) into a from company_ext_agenda(co, now(), now() + interval '30 days');
   out := out || E'\n12 agenda: 1 entrevista vigente para la empresa y nada para otra empresa: ' || (n = 1 and a = '0');
   perform pg_temp.root();
+  -- 13) Modo demostración: cada correo simulado se despacha al servicio de correo (que lo entrega al administrador)
+  select count(*) into n from net.http_request_queue q join email_outbox m on m.id = (q.body->>'id')::uuid where q.body->>'kind' = 'outbox' and m.company_id = co;
+  out := out || E'\n13 cada correo simulado queda en cola para llegar al correo de demostración (' || n || ' en cola): ' || (n = (select count(*) from email_outbox where company_id = co) and n >= 4);
   raise notice '%', out;
   if out ~ ': false' then raise exception 'PRUEBA FALLIDA:%', out; end if;
 end $t$;
