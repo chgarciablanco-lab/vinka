@@ -23,12 +23,17 @@ export default function Agenda() {
   const [err, setErr] = useState('')
   const [detail, setDetail] = useState(null)
   const [jf, setJf] = useState('')
+  const [ext, setExt] = useState([])
 
   const load = useCallback(async () => {
     const from = new Date(); from.setDate(1); from.setMonth(from.getMonth() - 1); from.setHours(0, 0, 0, 0)
     const to = new Date(); to.setMonth(to.getMonth() + 4)
-    const { data, error } = await supabase.rpc('company_agenda', { p_company: company.id, p_from: from.toISOString(), p_to: to.toISOString() })
+    const [{ data, error }, x] = await Promise.all([
+      supabase.rpc('company_agenda', { p_company: company.id, p_from: from.toISOString(), p_to: to.toISOString() }),
+      supabase.rpc('company_ext_agenda', { p_company: company.id, p_from: from.toISOString(), p_to: to.toISOString() }),
+    ])
     if (error) setErr(errMsg(error))
+    setExt(x.data || [])
     setRows(data || [])
   }, [company])
   useEffect(() => { load() }, [load])
@@ -40,17 +45,24 @@ export default function Agenda() {
 
   // Filtro por vacante: un horario sin vacante sirve para todas, así que aparece en cualquier filtro
   const titles = useMemo(() => [...new Set([...jobs.map((j) => j.title), ...(rows || []).map((r) => r.booked_job_title || r.job_title)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')), [jobs, rows])
-  const shown = useMemo(() => (rows || []).filter((r) => !jf || (r.interview_id ? r.booked_job_title === jf : !r.job_title || r.job_title === jf)), [rows, jf])
+  // Entrevistas con postulantes sin cuenta: si usan un bloque, ese bloque se muestra como reservado; si no, van como fila propia
+  const extBySlot = useMemo(() => Object.fromEntries(ext.filter((x) => x.slot_id).map((x) => [x.slot_id, x])), [ext])
+  const extRows = useMemo(() => ext.filter((x) => !x.slot_id || !(rows || []).some((r) => r.slot_id === x.slot_id))
+    .map((x) => ({ slot_id: 'ext-' + x.id, starts_at: x.starts_at, ends_at: x.ends_at, mode: x.mode, address: x.address, ext: x })), [ext, rows])
+  const shown = useMemo(() => [...(rows || []).map((r) => (extBySlot[r.slot_id] ? { ...r, ext: extBySlot[r.slot_id] } : r)), ...extRows]
+    .filter((r) => !jf || (r.ext ? r.ext.job_title === jf : r.interview_id ? r.booked_job_title === jf : !r.job_title || r.job_title === jf))
+    .sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at)), [rows, extRows, extBySlot, jf])
   const marks = useMemo(() => {
     const m = {}
     for (const r of shown) {
       const k = ymd(r.starts_at); m[k] = m[k] || { free: 0, booked: 0 }
-      if (r.interview_id) m[k].booked++; else if (r.slot_status === 'open' && new Date(r.starts_at) > new Date()) m[k].free++
+      if (r.interview_id || r.ext) m[k].booked++; else if (r.slot_status === 'open' && new Date(r.starts_at) > new Date()) m[k].free++
     }
     return m
   }, [shown])
   const dayRows = shown.filter((r) => ymd(r.starts_at) === day)
-  const upcoming = shown.filter((r) => r.interview_id && r.interview_status === 'confirmada' && new Date(r.ends_at) > new Date()).slice(0, 5)
+  const upcoming = shown.filter((r) => ((r.interview_id && r.interview_status === 'confirmada') || r.ext) && new Date(r.ends_at) > new Date()).slice(0, 5)
+  const EXT_ST = { propuesta: 'Sin cuenta · esperando respuesta', confirmada: 'Sin cuenta · confirmada', pide_otro: 'Sin cuenta · pidió otro horario' }
 
   const del = async (id) => {
     const { error } = await supabase.rpc('delete_slot', { p_slot: id })
@@ -81,7 +93,19 @@ export default function Agenda() {
         {upcoming.length > 0 && (
           <div className="flex flex-col gap-2">
             <h2 className="text-[16px] font-semibold">Próximas entrevistas</h2>
-            {upcoming.map((r) => (
+            {upcoming.map((r) => r.ext ? (
+              <Link key={r.slot_id} to={`/vacantes/${r.ext.job_id}/externo/${r.ext.external_id}`} className="card flex items-center gap-3 p-3 text-left">
+                <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-[#F7F0FB] py-1.5 text-[#4B2466]">
+                  <span className="text-[11px] font-semibold uppercase">{fmtDayShort(r.starts_at).split(' ')[0]}</span>
+                  <span className="font-display text-lg font-bold leading-none">{dayNum(r.starts_at)}</span>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="font-semibold">{fmtTime(r.starts_at)} · {r.ext.name}</span>
+                  <span className="truncate text-xs text-tinta-3">{r.ext.job_title} · {EXT_ST[r.ext.status]}</span>
+                </div>
+                <Svg name="chevron" size={18} className="text-tinta-suave" />
+              </Link>
+            ) : (
               <button key={r.slot_id} onClick={() => setDetail(r)} className="card flex items-center gap-3 p-3 text-left">
                 <div className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-rosa-palido py-1.5 text-rosa-oscuro">
                   <span className="text-[11px] font-semibold uppercase">{fmtDayShort(r.starts_at).split(' ')[0]}</span>
@@ -104,6 +128,19 @@ export default function Agenda() {
         <div className="flex flex-col gap-2">
           <h2 className="text-[16px] font-semibold">{fmtDayLong(day + 'T12:00:00')}</h2>
           {dayRows.length === 0 ? <p className="text-sm text-tinta-3">Sin horarios este día.</p> : dayRows.map((r) => {
+            if (r.ext) return (
+              <div key={r.slot_id} className="flex items-center gap-3 rounded-xl border border-[#D9C3EA] bg-[#F7F0FB] p-3">
+                <div className="flex w-[74px] shrink-0 flex-col">
+                  <span className="font-display text-[16px] font-semibold">{fmtTime(r.starts_at)}</span>
+                  <span className="text-[11px] text-tinta-suave">{minutes(r.starts_at, r.ends_at)} min</span>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-sm font-semibold">{r.ext.name}</span>
+                  <span className="truncate text-xs text-tinta-3">{r.ext.job_title} · {EXT_ST[r.ext.status]}</span>
+                </div>
+                <Link to={`/vacantes/${r.ext.job_id}/externo/${r.ext.external_id}`} className="btn-sm border border-linea bg-white px-3">Ver</Link>
+              </div>
+            )
             const booked = !!r.interview_id
             const past = new Date(r.starts_at) < new Date()
             return (

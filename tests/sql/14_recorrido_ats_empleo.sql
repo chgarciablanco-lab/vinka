@@ -75,7 +75,7 @@ begin
   perform pg_temp.root();
   out := out || E'\n5b chat en ambos sentidos, invitación a agendar y entrevista agendada (etapa entrevista): ' || coalesce((((select count(*) from messages where match_id = m) >= 3 and (select stage from matches where id = m) = 'entrevista' and exists (select 1 from interviews where match_id = m and status = 'confirmada')))::text, 'NULO');
   perform pg_temp.act(own);
-  ofr := send_offer(m, '{"position":"Vendedor/a de prueba","salary":700000,"salary_type":"liquido","contract":"indefinido","schedule":"completa","start_date":"2026-12-15","expires_on":"2026-12-05","letter":{"signer_name":"Olga Dueña","signer_title":"Gerenta"}}'::jsonb);
+  ofr := send_offer(m, '{"position":"Vendedor/a de prueba","salary":700000,"salary_type":"liquido","contract":"indefinido","schedule":"completa","start_date":"2030-01-15","expires_on":"2030-01-05","letter":{"signer_name":"Olga Dueña","signer_title":"Gerenta"}}'::jsonb);
   perform pg_temp.root();
   out := out || E'\n5c oferta enviada (etapa oferta) y aviso a la persona: ' || coalesce((((select stage from matches where id = m) = 'oferta' and exists (select 1 from notifications where user_id = cand and created_at > now() - interval '1 minute' and (kind ilike '%offer%' or kind ilike '%oferta%'))))::text, 'NULO');
   perform pg_temp.act(cand); perform respond_offer(ofr, true, 'Acepto, gracias');

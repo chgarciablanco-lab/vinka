@@ -14,6 +14,7 @@ import { usePresence } from '../../lib/presence'
 import { PresenceLine, WithDot } from '../../components/Presence'
 import { pl } from '../../lib/text'
 import { SuggestBox } from '../community/Community'
+import { ExtInterviewCard } from '../../components/ExtInterview'
 
 const fmtDate = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const fmtDT = (d) => `${new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })} · ${fmtTime(d)}`
@@ -495,6 +496,7 @@ export default function CandidateDetail({ panel }) {
             {d.match && !d.match.closed && <button className="btn-sm h-11 border border-naranja bg-naranja-palido text-naranja-texto" onClick={() => { setEditOffer(!!d.offer && d.offer.status !== 'aceptada'); setOfferOpen(true) }}>{d.offer && d.offer.status !== 'aceptada' ? 'Editar carta oferta' : 'Carta oferta'}</button>}
           </div>
         )}
+        {ext && !collab && <ExtInterviewCard eid={eid} name={name} phone={e.phone} company={company?.display_name} companyId={d.job.company_id} canManage={canManage} onChange={saved} />}
         {d.offer && <OfferSummary o={d.offer} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} />}
 
         {collab && !ext && <SuggestBox jobId={jobId} candidateId={cid} />}
