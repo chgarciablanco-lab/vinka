@@ -69,8 +69,8 @@ begin
   perform pg_temp.root();
   out := out || E'\n4b proceso nocturno: persona (chat y carta) y empresa ven «vencida» y la empresa recibe aviso: '
     || coalesce((a = 'vencida' and b = 'vencida' and j->'offer'->>'status' = 'vencida' and exists (select 1 from notifications where user_id = own and kind = 'offer_expired')), false);
-  out := out || E'\n4c INFORMATIVO la persona recibe aviso de que su oferta venció: ' || case when exists (select 1 from notifications where user_id = cand and kind = 'offer_expired') then 'sí' else 'no' end
-    || '; etapa del proceso tras vencer: ' || (select stage from matches where id = m);
+  out := out || E'\n4c la persona también recibe aviso (con correo) de que su oferta venció: '
+    || exists (select 1 from notifications where user_id = cand and kind = 'offer_expired_candidate' and send_email and title = 'Venció tu oferta de Reprog SpA');
   -- 4d) La empresa puede reenviar una oferta nueva y la persona la acepta
   perform pg_temp.act(own);
   ofr2 := send_offer(m, '{"position":"Vendedor/a","salary":720000,"contract":"indefinido","schedule":"completa","expires_on":"2030-01-01","letter":{"signer_name":"Olga Dueña","signer_title":"Gerenta"}}'::jsonb);

@@ -96,7 +96,7 @@ export default function AtsLanding() {
               <span>Al entrar, el Panel te dice qué falta: quién espera respuesta, qué guardaste para decidir y qué entrevistas vienen.</span>
             </p>
           </div>
-          <AppShot desk="/media/portada/ats-escritorio.webp?v=1" mob="/media/portada/ats-movil.webp?v=1"
+          <AppShot desk="/media/portada/ats-escritorio.webp?v=2" mob="/media/portada/ats-movil.webp?v=1"
             alt="Captura de VINKA ATS: tablero de selección en computador y Panel de pendientes en celular" caption={<><span className="hidden md:inline">Cada vacante tiene su tablero: ves a todas las personas por etapa y las avanzas con un clic. </span>Captura de VINKA ATS con datos de demostración</>} />
         </div>
       </section>

@@ -84,6 +84,12 @@ begin
     || (a = 'pide_otro' and (select status from interview_slots where id = sl) = 'open'
         and exists (select 1 from notifications where user_id = own and kind = 'ext_interview_other' and body = 'Ese día trabajo, ¿puede ser en la tarde?'));
 
+  -- 9b) El Panel de la empresa lo muestra como pendiente con acceso directo a la ficha
+  perform pg_temp.act(own);
+  out := out || E'\n9b el Panel muestra «postulante pidió otro horario de entrevista» con enlace a su ficha: '
+    || exists (select 1 from jsonb_array_elements(company_todo(co)) x where x->>'key' = 'otro_horario' and (x->>'n')::int = 1 and x->>'url' = '/vacantes/' || job || '/externo/' || ext);
+  perform pg_temp.root();
+
   -- 10) La empresa cancela: correo simulado de cancelación (sin enlace) y la ficha muestra todo el historial
   perform pg_temp.act(own); r := ext_interview_propose(ext, jsonb_build_object('starts_at', now() + interval '4 days', 'mode', 'presencial', 'address', 'Av. Siempre Viva 123', 'comuna', 'Talca'));
   perform ext_interview_cancel((r->>'id')::uuid, 'Se cerró la vacante');
