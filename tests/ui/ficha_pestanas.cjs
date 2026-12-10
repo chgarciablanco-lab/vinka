@@ -46,7 +46,8 @@ const co = (extra) => ({ my_onboarding: hidden, my_companies: [{ company_id: CO,
 
 // Ficha de un postulante (celular): cada pestaña muestra su contenido de inmediato arriba, y con el proceso terminado
 // no se ofrecen acciones que ya no corresponden (proponer entrevista, enviar otra carta).
-const hired = { ...detail, external: { ...external, stage: 'contratado', col: 'contratado', headline: '' }, events: [{ kind: 'offer_accepted', at: new Date().toISOString(), actor: null, detail: {} }] }
+const EV = { id: 'ev1', author_id: 'otro', author: 'Pedro Equipo', recommendation: 'si', overall: 4, scores: { experiencia: 4 }, note: 'Buena atención al cliente', updated_at: new Date().toISOString() }
+const hired = { ...detail, evaluations: [EV], external: { ...external, stage: 'contratado', col: 'contratado', headline: '' }, events: [{ kind: 'offer_accepted', at: new Date().toISOString(), actor: null, detail: {} }] }
 ;(async () => {
   const b = await chromium.launch(); const out = []; const errs = []
   for (const [label, device] of [['celular', devices['iPhone 13']], ['escritorio', { viewport: { width: 1366, height: 860 } }]]) {
@@ -60,23 +61,35 @@ const hired = { ...detail, external: { ...external, stage: 'contratado', col: 'c
       out.push(`[${label}] Perfil muestra la carta aceptada: ` + /Ana aceptó la oferta/.test(t))
       out.push(`[${label}] contratada: sin «Proponer entrevista» ni cuadro de entrevista vacío: ` + (!/Proponer entrevista/.test(t) && await p.locator('text=Propón un día y hora').count() === 0))
       out.push(`[${label}] contratada: sin «Enviar una nueva carta»: ` + !/Enviar una nueva carta/.test(t))
+      out.push(`[${label}] contratada: sin «Copiar a otra vacante»: ` + !/Copiar a otra vacante/.test(t))
       out.push(`[${label}] sin guion vacío bajo el nombre (muestra el correo): ` + /ana@example\.com/.test(await p.locator('.sticky').first().innerText()))
       await p.mouse.wheel(0, 600); await p.waitForTimeout(200)
-      for (const [tab, re] of [['Evaluación', /Evaluar|evaluación/i], ['Notas', /Aún no hay notas|Escribe una nota/], ['Historial', /ofert|acept/i]]) {
+      for (const [tab, re] of [['Evaluación', /Buena atención al cliente/], ['Notas', /Aún no hay notas|Escribe una nota/], ['Historial', /ofert|acept/i]]) {
         await p.getByRole('button', { name: new RegExp('^' + tab) }).click(); await p.waitForTimeout(300); await snap(p, label, 'f2_' + tab)
         const body = await p.locator('body').innerText()
         out.push(`[${label}] «${tab}»: no muestra los cuadros de entrevista/carta: ` + !/Carta oferta\s*Sin cuenta/.test(body))
         out.push(`[${label}] «${tab}»: su contenido queda a la vista: ` + await inView(p, re))
       }
+      await p.getByRole('button', { name: /^Evaluación/ }).click(); await p.waitForTimeout(300)
+      const ev = await p.locator('body').innerText()
+      out.push(`[${label}] contratada: Evaluación solo de consulta (ve la del equipo, sin calificar ni editar): ` + (/El proceso terminó/.test(ev) && /Pedro Equipo/.test(ev) && !/Guardar evaluación|Editar mi evaluación/.test(ev)))
       await p.getByRole('button', { name: /^Perfil/ }).click(); await p.waitForTimeout(300)
       out.push(`[${label}] volver a «Perfil» muestra otra vez la carta: ` + /Ana aceptó la oferta/.test(await p.locator('body').innerText()))
+      await ctx.close() }
+    { const calls = []
+      const ctx = await ctxFor(b, device, { logged: true, calls, rpc: co({ external_detail: { ...hired, evaluations: [] }, ext_offers_for: [offerRow('aceptada')] }) })
+      const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message))
+      await go(p, `/vacantes/${JOB}/externo/${EID}`)
+      out.push(`[${label}] contratada y nadie evaluó: no aparece la pestaña Evaluación: ` + (await p.getByRole('button', { name: /^Evaluación/ }).count() === 0))
       await ctx.close() }
     { const calls = []
       const ctx = await ctxFor(b, device, { logged: true, calls, rpc: co({ ext_offers_for: [] }) })
       const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message))
       await go(p, `/vacantes/${JOB}/externo/${EID}`)
       const t = await p.locator('body').innerText()
-      out.push(`[${label}] en proceso: sigue «Proponer entrevista» y «Enviar carta oferta»: ` + (/Proponer entrevista/.test(t) && /Enviar carta oferta/.test(t)))
+      out.push(`[${label}] en proceso: sigue «Proponer entrevista», «Enviar carta oferta» y «Copiar a otra vacante»: ` + (/Proponer entrevista/.test(t) && /Enviar carta oferta/.test(t) && /Copiar a otra vacante/.test(t)))
+      await p.getByRole('button', { name: /^Evaluación/ }).click(); await p.waitForTimeout(300)
+      out.push(`[${label}] en proceso: Evaluación permite calificar: ` + /Guardar evaluación/.test(await p.locator('body').innerText()))
       await ctx.close() }
   }
   out.push('errores JS: ' + (errs.length ? errs.slice(0, 3).join(' | ') : 'none'))

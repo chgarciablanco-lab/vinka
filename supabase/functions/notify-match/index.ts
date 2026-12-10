@@ -208,8 +208,10 @@ async function render(n: any, name: string, app: string): Promise<string> {
   }
 
   // Genérico: contacto, entrevista solicitada, cancelaciones, verificación, avisos a empresas
-  const company = n.url === '/agenda' || n.kind.startsWith('company_') || ['mention', 'offer_response', 'team_joined'].includes(n.kind)
-  const cta = n.kind === 'stage_entrevista' ? 'Elegir horario' : n.kind === 'interview_cancelled' && !company ? 'Elegir otro horario' : company && n.url === '/agenda' ? 'Ver mi agenda'
+  // Avisos sobre un postulante sin cuenta (su ficha): son para la empresa y no hay chat con esa persona
+  const extFile = n.url.includes('/externo/')
+  const company = extFile || n.url === '/agenda' || n.kind.startsWith('company_') || ['mention', 'offer_response', 'team_joined'].includes(n.kind)
+  const cta = extFile ? 'Ver la ficha' : n.kind === 'stage_entrevista' ? 'Elegir horario' : n.kind === 'interview_cancelled' && !company ? 'Elegir otro horario' : company && n.url === '/agenda' ? 'Ver mi agenda'
     : n.kind === 'mention' ? 'Ver la nota' : n.kind === 'offer_response' ? 'Abrir el chat' : n.kind === 'offer' ? 'Ver la oferta' : 'Abrir VINKA'
   return shell(body(hello + h1(esc(n.title)) + p(esc(n.body)) + btn(link, cta)), FOOT(prefs), company ? 'VINKA Company' : 'VINKA Talent', n.body)
 }

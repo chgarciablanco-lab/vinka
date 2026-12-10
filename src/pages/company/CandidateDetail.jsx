@@ -62,7 +62,7 @@ function NotesAssist({ subject, onDraft }) {
   )
 }
 
-function Evaluations({ d, subject, onSaved }) {
+function Evaluations({ d, subject, onSaved , closed }) {
   const mine = d.evaluations.find((e) => e.author_id === d.my_id)
   const [draft, setDraft] = useState(false)
   const [f, setF] = useState(() => ({ scores: mine?.scores || {}, overall: mine?.overall || 0, recommendation: mine?.recommendation || '', note: mine?.note || '' }))
@@ -80,6 +80,13 @@ function Evaluations({ d, subject, onSaved }) {
     if (error) return setErr(errMsg(error))
     setEdit(false); setDraft(false); onSaved('Evaluación guardada')
   }
+  // Proceso terminado: ya no hay nada que decidir; las evaluaciones quedan solo como registro (todas visibles, sin calificar)
+  if (closed) return (
+    <div className="flex flex-col gap-4">
+      <div className="rounded-2xl bg-[#F6F1F4] p-3.5 text-sm leading-relaxed text-tinta-2">El proceso terminó. Estas evaluaciones quedan como registro de cómo el equipo evaluó a esta persona.</div>
+      {d.evaluations.map((e) => <EvalCard key={e.id} e={e} me={d.my_id} />)}
+    </div>
+  )
   return (
     <div className="flex flex-col gap-4">
       {!mine && d.evaluations.length > 0 && (
@@ -116,14 +123,17 @@ function Evaluations({ d, subject, onSaved }) {
           <div className="grid grid-cols-2 gap-2">{mine && <button className="btn-sec h-12" onClick={() => setEdit(false)}>Cancelar</button>}<button className={`btn h-12 ${mine ? '' : 'col-span-2'}`} disabled={busy} onClick={save}>Guardar evaluación</button></div>
         </div>
       ) : <button className="btn-sec" onClick={() => setEdit(true)}>Editar mi evaluación</button>}
-      {(mine ? d.evaluations : []).map((e) => (
-        <div key={e.id} className="card flex flex-col gap-2 p-4">
-          <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{e.author_id === d.my_id ? 'Tú' : e.author}</span><span className={`pill ${RECOMENDACION[e.recommendation][1]}`}>{RECOMENDACION[e.recommendation][0]}</span></div>
-          <div className="flex items-center gap-2"><Stars value={e.overall} size={16} /><span className="text-xs text-tinta-suave">{fmtDate(e.updated_at)}</span></div>
-          {Object.keys(e.scores || {}).length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-tinta-3">{CRITERIOS.filter(([k]) => e.scores[k]).map(([k, l]) => <span key={k}>{l}: <b className="text-tinta">{e.scores[k]}/5</b></span>)}</div>}
-          {e.note && <p className="whitespace-pre-wrap text-sm leading-relaxed text-tinta-2">{e.note}</p>}
-        </div>
-      ))}
+      {(mine ? d.evaluations : []).map((e) => <EvalCard key={e.id} e={e} me={d.my_id} />)}
+    </div>
+  )
+}
+function EvalCard({ e, me }) {
+  return (
+    <div className="card flex flex-col gap-2 p-4">
+      <div className="flex items-center justify-between gap-2"><span className="text-sm font-semibold">{e.author_id === me ? 'Tú' : e.author}</span><span className={`pill ${RECOMENDACION[e.recommendation][1]}`}>{RECOMENDACION[e.recommendation][0]}</span></div>
+      <div className="flex items-center gap-2"><Stars value={e.overall} size={16} /><span className="text-xs text-tinta-suave">{fmtDate(e.updated_at)}</span></div>
+      {Object.keys(e.scores || {}).length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-tinta-3">{CRITERIOS.filter(([k]) => e.scores[k]).map(([k, l]) => <span key={k}>{l}: <b className="text-tinta">{e.scores[k]}/5</b></span>)}</div>}
+      {e.note && <p className="whitespace-pre-wrap text-sm leading-relaxed text-tinta-2">{e.note}</p>}
     </div>
   )
 }
@@ -482,7 +492,7 @@ export default function CandidateDetail({ panel }) {
           </div>
         </div>
         <div className="flex gap-1 overflow-x-auto">
-          {TABS.filter(([k]) => !(ext && (k === 'ia' || k === 'informe')) && !(collab && !['perfil', 'historial'].includes(k))).map(([k, l]) => (
+          {TABS.filter(([k]) => !(ext && (k === 'ia' || k === 'informe')) && !(k === 'evaluacion' && closed && !d.evaluations.length) && !(collab && !['perfil', 'historial'].includes(k))).map(([k, l]) => (
             <button key={k} onClick={() => { setTab(k); topRef.current?.scrollIntoView({ block: 'start' }) }} className={`h-11 shrink-0 border-b-2 px-2.5 text-sm font-semibold ${tab === k ? 'border-rosa-accion text-rosa-texto' : 'border-transparent text-tinta-3'}`}>
               {l}{k === 'notas' && d.notes.length ? ` (${d.notes.length})` : k === 'evaluacion' && d.evaluations.length ? ` (${d.evaluations.length})` : ''}
             </button>
@@ -495,9 +505,10 @@ export default function CandidateDetail({ panel }) {
         <Tags tags={d.tags} companyId={d.job.company_id} subjectId={ext ? eid : cid} canManage={canManage} onChange={load} />
         {canManage && (
           <div className="grid grid-cols-2 gap-2">
-            <button className="btn-sm h-11 bg-rosa-accion text-white" onClick={() => setMoveOpen(true)}>{d.kind === 'interesado' ? 'Avanzar o descartar' : 'Cambiar etapa'}</button>
+            <button className={`btn-sm h-11 bg-rosa-accion text-white ${ext && stage === 'contratado' ? 'col-span-2' : ''}`} onClick={() => setMoveOpen(true)}>{d.kind === 'interesado' ? 'Avanzar o descartar' : 'Cambiar etapa'}</button>
             {d.match ? <Link to={`/chats/${d.match.id}`} className="btn-sm h-11 border border-linea bg-white">Abrir chat</Link>
-              : ext ? <button className="btn-sm h-11 border border-linea bg-white" onClick={openCopy}>Copiar a otra vacante</button>
+              : ext && stage !== 'contratado' ? <button className="btn-sm h-11 border border-linea bg-white" onClick={openCopy}>Copiar a otra vacante</button>
+              : ext ? null
                 : <span className="btn-sm h-11 bg-[#F4EEF2] text-xs text-tinta-3">Chat al hacer match</span>}
             {d.match && !d.match.closed && <button className="btn-sm h-11 border border-linea bg-white" onClick={() => setMsgOpen(true)}>Usar plantilla</button>}
             {d.match && !d.match.closed && <button className="btn-sm h-11 border border-naranja bg-naranja-palido text-naranja-texto" onClick={() => { setEditOffer(!!d.offer && d.offer.status !== 'aceptada'); setOfferOpen(true) }}>{d.offer && d.offer.status !== 'aceptada' ? 'Editar carta oferta' : 'Carta oferta'}</button>}
@@ -570,7 +581,7 @@ export default function CandidateDetail({ panel }) {
           </div>
         )}
         {tab === 'ia' && !ext && <AiPanel d={d} jobId={jobId} candidateId={cid} onDone={() => saved('Listo')} />}
-        {tab === 'evaluacion' && <Evaluations d={d} subject={subject} onSaved={saved} />}
+        {tab === 'evaluacion' && <Evaluations d={d} subject={subject} onSaved={saved} closed={closed} />}
         {tab === 'notas' && <Notes d={d} subject={subject} onSaved={saved} />}
         {tab === 'historial' && <History events={d.events} />}
         {tab === 'informe' && !ext && !collab && <ApplicantReport jobId={jobId} candidateId={cid} canManage={canManage} />}
