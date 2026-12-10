@@ -314,10 +314,13 @@ Deno.serve(async (req) => {
       const { data: co } = m.company_id ? await sb.from('companies').select('display_name').eq('id', m.company_id).maybeSingle() : { data: null }
       const link = m.link_path ? appFor(cfg, 'candidate') + m.link_path : ''
       const paras = String(m.body || '').split(/\n{2,}/).map((t: string) => p(esc(t).replace(/\n/g, '<br>'), 'margin-bottom:12px')).join('')
-      const html = shell(body(paras + (link ? btn(link, String(m.kind).startsWith('ext_offer') ? 'Ver y responder la carta oferta' : 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')),
+      // Segundo enlace: «Tu proceso», la página donde la persona ve en qué etapa va
+      const extra = m.extra_link_path ? appFor(cfg, 'candidate') + m.extra_link_path : ''
+      const html = shell(body(paras + (link ? btn(link, String(m.kind).startsWith('ext_offer') ? 'Ver y responder la carta oferta' : 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')
+        + (extra ? p(`<a href="${extra}" style="color:#B0245F;font-weight:700">Ver todo mi proceso</a><br><span style="font-size:13px;color:#6B5F6E">En qué etapa vas, tu entrevista y tu carta, en un solo lugar.</span>`, 'text-align:center;font-size:15px;border-top:1px solid #F1E7ED;padding-top:16px') : '')),
         `Recibes este correo porque postulaste a una vacante de ${esc(co?.display_name || 'una empresa')}, que gestiona su proceso en VINKA. No necesitas crear una cuenta.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', m.subject)
       // Sin modo demostración el correo sigue simulado: no se envía a la persona
-      const status = !demoTo(cfg) ? 'simulado' : !RESEND ? 'sin_configurar' : await deliver(cfg, RESEND, m.to_email, m.subject, html, `${m.body}${link ? '\n\n' + link : ''}`)
+      const status = !demoTo(cfg) ? 'simulado' : !RESEND ? 'sin_configurar' : await deliver(cfg, RESEND, m.to_email, m.subject, html, `${m.body}${link ? '\n\n' + link : ''}${extra ? '\n\nVer todo mi proceso: ' + extra : ''}`)
       await sb.from('email_outbox').update({ delivered_to: demoTo(cfg) || null, delivery_status: status, delivered_at: new Date().toISOString() }).eq('id', m.id)
       return Response.json({ outbox: status })
     }

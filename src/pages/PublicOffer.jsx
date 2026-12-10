@@ -4,6 +4,7 @@ import { supabase, errMsg } from '../lib/supabase'
 import { ErrorBox, Field, Spinner, Svg } from '../components/ui'
 import { OfferLetter } from '../components/OfferLetter'
 import { downloadOfferPdf } from '../lib/offerPdf'
+import { StatusLink } from '../components/StatusLink'
 
 const fmt = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
@@ -82,6 +83,7 @@ export default function PublicOffer() {
             </div>
           )}
           <button className="btn-sm h-11 border border-linea bg-white disabled:opacity-50" disabled={pdfBusy} onClick={pdf}><Svg name="download" size={18} className="mr-1.5" />{pdfBusy ? 'Generando…' : 'Descargar PDF'}</button>
+          <StatusLink kind="oferta" token={token} className="rounded-2xl border border-linea bg-white" />
           <p className="text-xs leading-relaxed text-tinta-3">No necesitas crear una cuenta. Una oferta real nunca te pide dinero: si te piden pagar algo, no lo hagas y avísanos. Este enlace es personal.</p>
         </aside>
       </div>

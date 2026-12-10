@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { calendarLinks, fmtDayLong, fmtTime, minutes } from '../lib/dates'
 import { ErrorBox, Field, Spinner, Svg } from '../components/ui'
+import { StatusLink } from '../components/StatusLink'
 
 // Página del postulante SIN cuenta: ve la entrevista que le propuso la empresa y la confirma o pide otro horario.
 // Solo funciona con su enlace personal; muestra lo justo (empresa, vacante, día, hora y lugar).
@@ -34,6 +35,7 @@ export default function PublicInterview() {
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 bg-[#FAF7F9] px-5 pb-10 pt-8">
       <span className="font-display text-[20px] font-bold tracking-wide">VINKA</span>
       {children}
+      {d && <StatusLink kind="entrevista" token={token} />}
       <p className="mt-auto pt-6 text-center text-xs leading-relaxed text-tinta-suave">VINKA nunca te pedirá pagar para postular ni para ser contratado/a.</p>
     </div>
   )

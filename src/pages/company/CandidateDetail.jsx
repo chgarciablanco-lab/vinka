@@ -16,6 +16,7 @@ import { pl } from '../../lib/text'
 import { SuggestBox } from '../community/Community'
 import { ExtInterviewCard } from '../../components/ExtInterview'
 import { ExtOfferCard } from '../../components/ExtOffer'
+import { ExtStatusCard } from '../../components/ExtStatus'
 
 const fmtDate = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
 const fmtDT = (d) => `${new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })} · ${fmtTime(d)}`
@@ -518,6 +519,7 @@ export default function CandidateDetail({ panel }) {
         {/* Entrevista y carta oferta van solo en Perfil: así, al tocar otra pestaña, su contenido aparece de inmediato arriba */}
         {tab === 'perfil' && ext && !collab && <ExtInterviewCard eid={eid} name={name} phone={e.phone} company={company?.display_name} companyId={d.job.company_id} canManage={canManage} closed={closed} onChange={saved} />}
         {tab === 'perfil' && ext && !collab && <ExtOfferCard eid={eid} name={name} phone={e.phone} company={company?.display_name} job={job} canManage={canManage} closed={closed} onChange={saved} />}
+        {tab === 'perfil' && ext && !collab && canManage && <ExtStatusCard eid={eid} name={name} phone={e.phone} company={company?.display_name} token={e.status_token} onChange={saved} />}
         {tab === 'perfil' && d.offer && <OfferSummary o={d.offer} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} />}
         {collab && !ext && <SuggestBox jobId={jobId} candidateId={cid} />}
         {tab === 'perfil' && !ext && (

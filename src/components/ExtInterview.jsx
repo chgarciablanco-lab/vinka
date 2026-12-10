@@ -16,7 +16,7 @@ const ESTADO = {
 export const extLink = (path) => (path ? window.location.origin + path : '')
 const lugar = (iv) => (iv.mode === 'online' ? `Online${iv.meeting_url ? ` · ${iv.meeting_url}` : ''}` : `Presencial · ${[iv.address, iv.comuna].filter(Boolean).join(', ')}`)
 // Teléfono chileno a formato internacional para WhatsApp (569XXXXXXXX)
-const waPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 9 && d.startsWith('9') ? '56' + d : d.length === 11 && d.startsWith('56') ? d : '' }
+export const waPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 9 && d.startsWith('9') ? '56' + d : d.length === 11 && d.startsWith('56') ? d : '' }
 
 export function waText(iv, name, company) {
   return `Hola ${String(name || '').split(' ')[0]}, te escribo de ${company || 'la empresa'}. Te proponemos una entrevista el ${fmtDayLong(iv.starts_at).toLowerCase()} a las ${fmtTime(iv.starts_at)}. Confirma o pide otro horario aquí (no necesitas crear cuenta): ${extLink(iv.path)}`
