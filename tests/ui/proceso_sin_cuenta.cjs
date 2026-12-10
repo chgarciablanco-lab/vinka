@@ -58,6 +58,7 @@ const st = (stage, step, extra = {}) => ({ ...base, stage, step, ...extra })
       ['recibida', st('nuevo', 1), /Hola Ana, este es tu proceso/, /no tienes nada pendiente/, null],
       ['entrevista propuesta', st('entrevista', 3, { interview: { status: 'propuesta', starts_at: START, ends_at: END, mode: 'online', path: '/entrevista/' + TOK } }), /Te propusieron una entrevista/i, /videollamada/, 'Confirmar o pedir otro horario'],
       ['pidió otro horario', st('entrevista', 3, { interview: { status: 'pide_otro', starts_at: START, ends_at: END, mode: 'online', path: '/entrevista/' + TOK } }), /Pediste otro horario/i, /te propondrá un nuevo horario/, null],
+      ['entrevista sin mover la etapa', st('nuevo', 1, { interview: { status: 'propuesta', starts_at: START, ends_at: END, mode: 'online', path: '/entrevista/' + TOK } }), /Te propusieron una entrevista/i, /Etapa actual/, 'Confirmar o pedir otro horario'],
       ['carta enviada', st('oferta', 4, { offer: { status: 'enviada', position: 'Bodeguero/a', expires_on: '2030-01-05', path: '/oferta/' + OTOK } }), /Tienes una carta oferta/i, /responde antes del 5 de enero/, 'Ver y responder la carta oferta'],
       ['contratada', st('contratado', 5, { offer: { status: 'aceptada', position: 'Bodeguero/a', path: '/oferta/' + OTOK } }), /Quedaste seleccionado/, /Seleccionado\/a/, 'Ver mi carta oferta'],
       ['descartada (opción A)', st('descartado', 5), /Nova Retail decidió avanzar con otras personas/, /Proceso cerrado/, null],
@@ -67,7 +68,8 @@ const st = (stage, step, extra = {}) => ({ ...base, stage, step, ...extra })
       await go(p, '/proceso/' + STK)
       const t = await p.locator('body').innerText(); if (name === 'entrevista propuesta' || name === 'descartada (opción A)') await snap(p, label, 'p_' + name.split(' ')[0])
       out.push(`[${label}] ${name}: mensaje y etapa correctos: ` + (re1.test(t) && re2.test(t) && /Bodeguero\/a/.test(t) && /Nova Retail/.test(t)))
-      out.push(`[${label}] ${name}: etapa actual marcada (${data.step} de 5): ` + (await p.locator('li[aria-current="step"]').count() === 1 && (await p.locator('ol li').last().getAttribute('aria-current') === 'step' || data.step < 5) && (data.stage !== 'descartado' || await p.locator('ol li').count() === 2)))
+      out.push(`[${label}] ${name}: etapa actual marcada (${data.step} de 5): ` + (await p.locator('li[aria-current="step"]').count() === 1 && (await p.locator('ol li').last().getAttribute('aria-current') === 'step' || data.step < 5) && (data.stage !== 'descartado' || await p.locator('ol li').count() === 2)
+        && (!data.interview || data.offer || /Entrevista/.test(await p.locator('li[aria-current="step"]').innerText()))))
       if (cta) { const l = p.getByRole('link', { name: cta }); out.push(`[${label}] ${name}: botón «${cta}» lleva a su página: ` + (await l.count() === 1 && /\/(entrevista|oferta)\//.test(await l.getAttribute('href')))) }
       if (label === 'celular') out.push(`[${label}] ${name}: no se desborda a 390 px: ` + ((await p.evaluate(() => document.documentElement.scrollWidth)) <= 390))
       await ctx.close()

@@ -37,7 +37,8 @@ export default function PublicStatus() {
   const co = d.company.display_name
   const iv = d.interview, of = d.offer
   const hired = d.stage === 'contratado', out = d.stage === 'descartado'
-  const step = d.step
+  // La etapa visible considera lo pendiente: con una entrevista propuesta ya está en «Entrevista» aunque la empresa no haya movido la etapa
+  const step = hired || out ? 5 : Math.max(d.step, of && of.status === 'enviada' ? 4 : 0, iv ? 3 : 0)
 
   // Lo que la persona tiene que hacer ahora (o el resultado)
   let action = null
@@ -97,7 +98,7 @@ export default function PublicStatus() {
             </div>
             <div className={`flex flex-col pb-3 ${now ? '' : 'pt-0.5'}`}>
               <span className={`text-[15px] ${now ? 'font-bold' : done ? 'font-medium' : 'text-tinta-suave'}`}>{label}</span>
-              {now && <span className="text-xs text-tinta-suave">{out || hired ? '' : 'Etapa actual · '}desde el {fmtDate(d.since)}</span>}
+              {now && <span className="text-xs text-tinta-suave">{out || hired ? `desde el ${fmtDate(d.since)}` : 'Etapa actual'}</span>}
             </div>
           </li>
         )
