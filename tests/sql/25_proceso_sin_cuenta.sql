@@ -71,10 +71,11 @@ begin
   out := out || E'\n10 el correo de la carta lleva el enlace a «todo mi proceso»: '
     || exists (select 1 from email_outbox where related_id = (r->>'id')::uuid and kind = 'ext_offer_sent' and extra_link_path = '/proceso/' || st);
 
-  -- 11) Acepta: resultado Contratado/a (paso 5) con la carta aceptada
+  -- 11) Acepta: sigue en Oferta con la carta aceptada (aún no contratada); al confirmar la empresa, resultado (paso 5)
   perform pg_temp.anon(); perform public_ext_offer_respond(tok, true, ''); j := public_ext_status(st);
-  out := out || E'\n11 al aceptar, la página muestra el resultado (contratado/a) y la carta aceptada: '
-    || (j->>'stage' = 'contratado' and (j->>'step')::int = 5 and j->'offer'->>'status' = 'aceptada');
+  perform pg_temp.act(own); perform pipeline_move('externo', ext, job, 'contratado'); perform pg_temp.anon();
+  out := out || E'\n11 al aceptar queda en Oferta con la carta aceptada; al confirmar el ingreso, resultado contratado/a: '
+    || (j->>'stage' = 'oferta' and (j->>'step')::int = 4 and j->'offer'->>'status' = 'aceptada' and public_ext_status(st)->>'stage' = 'contratado' and (public_ext_status(st)->>'step')::int = 5);
 
   -- 12) Descartado: resultado, sin entrevistas ni cartas
   perform pg_temp.act(own); perform ext_interview_propose(ext2, jsonb_build_object('starts_at', now() + interval '3 days', 'minutes', 30, 'mode', 'online'));

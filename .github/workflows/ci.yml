@@ -18,3 +18,49 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+
+  # Base de datos AISLADA (Postgres del propio CI, sin conexión a Supabase): todas las migraciones del repositorio y las
+  # pruebas que verifican estados guardados, incluido el recorrido postulación → entrevista → oferta aceptada → contratación.
+  base-aislada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: vinka
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: vinka
+      VINKA_DB: -h localhost -p 5432 -U postgres -d vinka
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/db/preparar.sh
+      - run: bash tests/sql/run_nuevas.sh
+
+  # Pantallas críticas en navegador (Chromium), con respuestas del servidor simuladas en la prueba
+  pantallas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - name: Servir la app compilada
+        run: |
+          npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 > /dev/null && exit 0; sleep 1; done
+          cat /tmp/preview.log; exit 1
+      - run: node tests/ui/run.cjs auditoria_1012 proceso_sin_cuenta oferta_sin_cuenta entrevista_sin_cuenta ficha_pestanas

@@ -68,7 +68,7 @@ const co = (extra) => ({ my_onboarding: hidden, my_companies: [{ company_id: CO,
       const sent = calls.find((c) => c[0] === 'ext_offer_send'); const body = sent ? JSON.parse(sent[1]) : {}
       const sh = await p.locator('body').innerText(); await snap(p, label, 'o3_correo')
       out.push(`[${label}] envía la carta al postulante sin cuenta (cargo y firma) y abre el correo de demostración con el enlace: ` + (!!sent && body.p_external === EID && body.p.position === 'Bodeguero/a' && body.p.letter.signer_title === 'Gerenta'
-        && /Correo de demostración: no se envió/.test(sh) && sh.includes('/oferta/' + OTOK)))
+        && /Enviando el correo/.test(sh) && sh.includes('/oferta/' + OTOK)))
       await ctx.close() }
 
     // 2) Empresa: carta enviada → WhatsApp con el enlace, ver carta, retirar; carta por aprobar → aprobar

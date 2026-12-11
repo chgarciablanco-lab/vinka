@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { LoadError } from '../../components/LoadError'
 import { useAuth } from '../../lib/auth'
 import { Svg } from '../../components/ui'
 import { salaryText } from '../../lib/catalog'
@@ -12,15 +13,26 @@ const money = (n) => `$${Number(n || 0).toLocaleString('es-CL')}`
 const MOD = { presencial: 'Presencial', hibrida: 'Híbrida', remota: 'Remota' }
 
 /** Vacantes recientes publicadas por empresas verificadas. Si la función aún no existe, usa las destacadas. */
+// Vacantes recientes de la portada. Distingue «cargando», «sin vacantes» (respuesta válida vacía) y «error» (falla del
+// servidor o de la conexión), para no decir «no hay vacantes» cuando en realidad no se pudieron cargar.
 export function useRecentJobs(limit = 6) {
-  const [jobs, setJobs] = useState(null)
+  const [state, setState] = useState({ jobs: null, error: false })
+  const [tries, setTries] = useState(0)
   useEffect(() => {
+    let live = true
+    const set = (v) => live && setState(v)
+    setState({ jobs: null, error: false })
+    const featured = () => supabase.rpc('public_featured_jobs', { p_limit: limit }).then(
+      // Respaldo: solo si trae vacantes; si también falla (o viene vacío tras una falla), se informa el error
+      ({ data, error }) => set(!error && Array.isArray(data) && data.length ? { jobs: data, error: false } : { jobs: null, error: true }),
+      () => set({ jobs: null, error: true }))
     supabase.rpc('public_recent_jobs', { p_limit: limit }).then(({ data, error }) => {
-      if (!error && Array.isArray(data)) return setJobs(data)
-      supabase.rpc('public_featured_jobs', { p_limit: limit }).then(({ data: f }) => setJobs(f || []), () => setJobs([]))
-    }, () => setJobs([]))
-  }, [limit])
-  return jobs
+      if (!error && Array.isArray(data)) return set({ jobs: data, error: false })
+      featured()
+    }, featured)
+    return () => { live = false }
+  }, [limit, tries])
+  return { ...state, retry: () => setTries((t) => t + 1) }
 }
 
 export function JobMiniCard({ j }) {
@@ -40,7 +52,7 @@ export function JobMiniCard({ j }) {
 export default function EmpleoLanding() {
   const nav = useNavigate()
   const { session, profile } = useAuth()
-  const jobs = useRecentJobs(6)
+  const { jobs, error: jobsErr, retry: retryJobs } = useRecentJobs(6)
   const [services, setServices] = useState([])
   const [menu, setMenu] = useState(false)
   useEffect(() => {
@@ -131,7 +143,8 @@ export default function EmpleoLanding() {
             <button onClick={() => (logged ? nav('/') : (setNext('/'), nav('/registro/candidato')))} className="btn-sm h-10 border border-rosa-accion bg-white px-4 text-rosa-texto">Ver todas las que calzan conmigo</button>
           </div>
           {demoCount > 0 && <p className="rounded-xl bg-[#FFF4E5] px-3 py-2 text-[13px] text-[#8F4500]">VINKA está en etapa piloto: los avisos marcados «Aviso de demostración» son de prueba y no corresponden a empleos reales.</p>}
-          {jobs == null ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((k) => <div key={k} className="h-36 animate-pulse rounded-2xl bg-[#F6EEF3]" />)}</div>
+          {jobsErr ? <LoadError what="las vacantes" onRetry={retryJobs} />
+            : jobs == null ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[0, 1, 2].map((k) => <div key={k} className="h-36 animate-pulse rounded-2xl bg-[#F6EEF3]" />)}</div>
             : jobs.length ? <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{jobs.map((j) => <JobMiniCard key={j.id} j={j} />)}</div>
             : <div className="flex flex-col items-start gap-3 rounded-2xl bg-rosa-fondo p-5 text-[15px] text-tinta-3"><p>Por ahora no hay vacantes publicadas. Crea tu perfil gratis: te avisamos cuando aparezca una que calce contigo y las empresas también pueden encontrarte.</p><button onClick={() => nav(logged ? '/' : '/registro/candidato')} className="btn-sm h-10 bg-rosa-accion px-4 text-white">{logged ? 'Ir a Explorar' : 'Activar alertas de empleo'}</button></div>}
         </div>

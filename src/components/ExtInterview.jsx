@@ -200,9 +200,7 @@ export function MailPreview({ mail, iv, name, phone, company, fresh }) {
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true) } catch { /* el enlace queda visible para copiarlo a mano */ } }
   return (
     <div className="flex flex-col gap-3">
-      <div className="rounded-xl border border-[#F5C892] bg-naranja-palido p-3 text-sm text-[#4A2A00]">
-        <b>Correo de demostración: no se envió.</b> VINKA aún no envía correos. Así le llegaría a {name.split(' ')[0]}.{mail.link_path ? ' Para que lo reciba de verdad, compártele el enlace por WhatsApp o cópialo.' : ''}
-      </div>
+      <DeliveryNote status={mail.delivery_status} first={name.split(' ')[0]} hasLink={!!mail.link_path} />
       <div className="flex flex-col gap-1 rounded-xl border border-linea bg-white p-4 text-sm">
         <span className="text-xs text-tinta-suave">Para: {mail.to_name}{mail.to_email ? ` <${mail.to_email}>` : ' (sin correo registrado)'}</span>
         <span className="text-xs text-tinta-suave">Asunto: <b className="text-tinta">{mail.subject}</b></span>
@@ -215,6 +213,28 @@ export function MailPreview({ mail, iv, name, phone, company, fresh }) {
           <button type="button" className="btn-sm h-11 border border-linea bg-white" onClick={copy}>{copied ? '✓ Copiado' : 'Copiar enlace'}</button>
         </div>
       )}
+    </div>
+  )
+}
+
+// Resultado real del despacho de un correo del ATS (lo registra la función de correos en email_outbox)
+const DELIVERY = {
+  enviado: ['ok', (f) => <><b>Correo enviado a {f}.</b></>],
+  demo: ['warn', (f) => <><b>Correo de demostración:</b> se envió al buzón de prueba de VINKA, no a {f}.</>],
+  simulado: ['warn', () => <><b>Correo simulado:</b> en este entorno no se envían correos.</>],
+  pendiente: ['info', () => <><b>Enviando el correo…</b> Vuelve a abrirlo en unos segundos para ver el resultado.</>],
+  enviando: ['info', () => <><b>Enviando el correo…</b> Vuelve a abrirlo en unos segundos para ver el resultado.</>],
+  sin_destinatario: ['err', (f) => <><b>No se envió:</b> {f} no tiene correo registrado.</>],
+  cuenta_de_prueba: ['warn', () => <><b>No se envió:</b> es una cuenta de prueba.</>],
+  sin_configurar: ['err', () => <><b>No se pudo enviar:</b> el correo de VINKA no está configurado.</>],
+  error_proveedor: ['err', () => <><b>No se pudo enviar:</b> el servicio de correo rechazó el envío.</>],
+}
+const TONE = { ok: 'border-[#A9D9BC] bg-[#EAF6EF] text-[#134A2B]', warn: 'border-[#F5C892] bg-naranja-palido text-[#4A2A00]', info: 'border-linea bg-[#FAF7F9] text-tinta-2', err: 'border-[#F4C7C3] bg-[#FEF3F2] text-[#912018]' }
+export function DeliveryNote({ status, first, hasLink }) {
+  const [tone, text] = DELIVERY[status] || DELIVERY.pendiente
+  return (
+    <div className={`rounded-xl border p-3 text-sm ${TONE[tone]}`} data-testid="delivery-note" data-status={status || 'pendiente'}>
+      {text(first)}{tone !== 'ok' && hasLink ? ' Para asegurarte de que le llegue, compártele el enlace por WhatsApp o cópialo.' : ''}
     </div>
   )
 }

@@ -3,7 +3,7 @@
 # la dueña de la consultora publica en la matriz y una administradora del cliente publica en el cliente.
 # Datos con prefijo propio, borrados al final. Falla (código 1) si ambas publican o si el mensaje no dice cómo liberar un cupo.
 set -u
-PSQL="psql -h localhost -p 54329 -U postgres -d vinka -At -v ON_ERROR_STOP=1"
+PSQL="psql ${VINKA_DB:--h localhost -p 54329 -U postgres -d vinka} -At -v ON_ERROR_STOP=1"
 OWN=$(cat /proc/sys/kernel/random/uuid); ADM=$(cat /proc/sys/kernel/random/uuid); TAG="mc-$(date +%s)"
 $PSQL -q <<SQL >/dev/null
 insert into auth.users (id, email, raw_user_meta_data) values

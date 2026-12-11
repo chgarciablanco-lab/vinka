@@ -15,7 +15,7 @@ import { PresenceLine, WithDot } from '../../components/Presence'
 import { pl } from '../../lib/text'
 import { SuggestBox } from '../community/Community'
 import { ExtInterviewCard } from '../../components/ExtInterview'
-import { ExtOfferCard } from '../../components/ExtOffer'
+import { ExtOfferCard, HireConfirm } from '../../components/ExtOffer'
 import { ExtStatusCard } from '../../components/ExtStatus'
 
 const fmtDate = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -363,7 +363,7 @@ export function OfferForm({ open, onClose, matchId, externalId, job, onSent, can
 }
 
 const OFFER_ST = { por_aprobar: ['Por aprobar', 'bg-[#F7F0FB] text-[#6B2E8F]'], enviada: ['Esperando respuesta', 'bg-naranja-palido text-naranja-texto'], aceptada: ['Aceptada', 'bg-[#EAF6EF] text-[#134A2B]'], rechazada: ['Rechazada', 'bg-[#FEF3F2] text-[#912018]'], retirada: ['Reemplazada o retirada', 'bg-[#F1F1F1] text-[#3A3A3A]'], vencida: ['Vencida sin respuesta', 'bg-[#FEF3F2] text-[#912018]'] }
-export function OfferSummary({ o, onWithdraw, onApprove }) {
+export function OfferSummary({ o, name, onWithdraw, onApprove, onHire }) {
   const [hist, setHist] = useState(null)
   const [open, setOpen] = useState(false)
   useEffect(() => { supabase.rpc('offer_history', { p_match: o.match_id }).then(({ data }) => setHist(data || [])) }, [o.match_id, o.id, o.status])
@@ -378,6 +378,7 @@ export function OfferSummary({ o, onWithdraw, onApprove }) {
         <Link to={`/ofertas/${o.id}`} className="text-sm font-semibold text-rosa-texto">Ver carta · PDF · enviar por correo ›</Link>
         {o.status === 'enviada' && onWithdraw && <button className="text-sm font-semibold text-[#B42318]" onClick={onWithdraw}>Retirar oferta</button>}
       </div>
+      {o.status === 'aceptada' && onHire && <><span className="text-sm text-[#134A2B]">Aceptó la oferta. Aún no figura como contratado/a: confírmalo cuando se concrete el ingreso.</span><HireConfirm name={name} onConfirm={onHire} /></>}
       {o.status === 'vencida' && <span className="text-xs text-[#912018]">Venció sin respuesta. Puedes editarla y reenviarla con una nueva fecha.</span>}
       {(older.length > 0 || o.emailed_at) && (
         <div className="border-t border-[#F1E7ED] pt-2">
@@ -518,9 +519,9 @@ export default function CandidateDetail({ panel }) {
 
         {/* Entrevista y carta oferta van solo en Perfil: así, al tocar otra pestaña, su contenido aparece de inmediato arriba */}
         {tab === 'perfil' && ext && !collab && <ExtInterviewCard eid={eid} name={name} phone={e.phone} company={company?.display_name} companyId={d.job.company_id} canManage={canManage} closed={closed} onChange={saved} />}
-        {tab === 'perfil' && ext && !collab && <ExtOfferCard eid={eid} name={name} phone={e.phone} company={company?.display_name} job={job} canManage={canManage} closed={closed} onChange={saved} />}
+        {tab === 'perfil' && ext && !collab && <ExtOfferCard eid={eid} name={name} phone={e.phone} company={company?.display_name} job={job} canManage={canManage} closed={closed} onHire={() => move('contratado')} onChange={saved} />}
         {tab === 'perfil' && ext && !collab && canManage && <ExtStatusCard eid={eid} name={name} phone={e.phone} company={company?.display_name} token={e.status_token} onChange={saved} />}
-        {tab === 'perfil' && d.offer && <OfferSummary o={d.offer} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} />}
+        {tab === 'perfil' && d.offer && <OfferSummary o={d.offer} name={name} onWithdraw={canManage ? withdraw : null} onApprove={isAdmin || company?.member_role === 'client' ? approveOffer : null} onHire={canManage && !closed ? () => move('contratado') : null} />}
         {collab && !ext && <SuggestBox jobId={jobId} candidateId={cid} />}
         {tab === 'perfil' && !ext && (
           <div className="flex flex-col gap-4">

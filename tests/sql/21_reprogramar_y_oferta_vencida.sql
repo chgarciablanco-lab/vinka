@@ -77,8 +77,8 @@ begin
   perform pg_temp.act(cand); perform respond_offer(ofr2, true, 'Acepto');
   perform pg_temp.act(own); select status into a from offers where id = ofr2;
   perform pg_temp.root();
-  out := out || E'\n4d reenviar tras vencer: la nueva oferta se acepta y el proceso queda contratado; la vencida se conserva: '
-    || coalesce((a = 'aceptada' and (select stage from matches where id = m) = 'contratado' and (select status from offers where id = ofr) = 'vencida'), false);
+  out := out || E'\n4d reenviar tras vencer: la nueva oferta se acepta (queda en Oferta hasta confirmar el ingreso); la vencida se conserva: '
+    || coalesce((a = 'aceptada' and (select stage from matches where id = m) = 'oferta' and (select status from offers where id = ofr) = 'vencida'), false);
   raise notice '%', out;
   if out ~ ': false' then raise exception 'PRUEBA FALLIDA:%', out; end if;
 end $t$;

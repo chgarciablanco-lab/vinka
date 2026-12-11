@@ -40,22 +40,56 @@ export function EmailToggle() {
   )
 }
 
+const PAGE = 60
+
 export default function Notifications() {
   const nav = useNavigate()
   const [rows, setRows] = useState(null)
+  const [more, setMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [unread, setUnread] = useState(0)
   const [err, setErr] = useState('')
   const [settings, setSettings] = useState(false)
-  const load = async () => {
-    const { data, error } = await supabase.from('notifications').select('*').neq('kind', 'message').order('created_at', { ascending: false }).limit(60)
-    if (error) setErr(errMsg(error)); setRows(data || [])
+  // Avisos (sin los de mensajes de chat), de a PAGE; el contador de pendientes es el real, no el de la página cargada
+  const page = (from) => supabase.from('notifications').select('*').neq('kind', 'message').order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, from + PAGE - 1)
+  const count = async () => {
+    const { count: c, error } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).is('read_at', null).neq('kind', 'message')
+    if (!error) setUnread(c || 0)
   }
-  useEffect(() => { load() }, [])
+  const load = async () => {
+    const { data, error } = await page(0)
+    if (error) setErr(errMsg(error)); else { setRows(data || []); setMore((data || []).length === PAGE) }
+    count()
+  }
+  const loadMore = async () => {
+    setLoadingMore(true)
+    const { data, error } = await page(rows.length)
+    setLoadingMore(false)
+    if (error) return setErr(errMsg(error))
+    setRows((r) => [...r, ...(data || []).filter((x) => !r.some((y) => y.id === x.id))]); setMore((data || []).length === PAGE)
+  }
+  useEffect(() => {
+    load()
+    // La campana y esta bandeja se mantienen sincronizadas: cualquiera que marque avisos avisa a la otra
+    window.addEventListener('vinka-notifs-read', count)
+    return () => window.removeEventListener('vinka-notifs-read', count)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const open = async (n) => {
-    if (!n.read_at) { await supabase.rpc('mark_notifications_read', { p_ids: [n.id] }); window.dispatchEvent(new Event('vinka-notifs-read')) }
+    if (!n.read_at) {
+      const { error } = await supabase.rpc('mark_notifications_read', { p_ids: [n.id] })
+      if (error) return setErr(`No se pudo marcar el aviso como leído: ${errMsg(error)}`)
+      window.dispatchEvent(new Event('vinka-notifs-read'))
+    }
     nav(n.url || '/')
   }
-  const readAll = async () => { await supabase.rpc('mark_notifications_read', { p_ids: null }); window.dispatchEvent(new Event('vinka-notifs-read')); load() }
-  const unread = (rows || []).filter((r) => !r.read_at).length
+  const readAll = async () => {
+    setErr('')
+    const { error } = await supabase.rpc('mark_all_notices_read')
+    if (error) return setErr(`No se pudieron marcar los avisos como leídos: ${errMsg(error)}`)
+    const now = new Date().toISOString()
+    setRows((r) => (r || []).map((x) => (x.read_at ? x : { ...x, read_at: now }))); setUnread(0)
+    window.dispatchEvent(new Event('vinka-notifs-read'))
+  }
 
   return (
     <Screen className="bg-rosa-fondo">
@@ -71,7 +105,7 @@ export default function Notifications() {
           <>
             <NotifyCard compact />
             <InstallBanner />
-            {unread > 0 && <button onClick={readAll} className="self-end text-sm font-semibold text-rosa-texto">Marcar todos como leídos</button>}
+            {unread > 0 && <button onClick={readAll} className="self-end text-sm font-semibold text-rosa-texto">Marcar todos como leídos ({unread})</button>}
             <ErrorBox>{err}</ErrorBox>
             {rows == null ? <Spinner /> : rows.length === 0 ? (
               <Empty title="Sin avisos todavía">Aquí verás tus matches, entrevistas y cada avance de tus procesos.</Empty>
@@ -90,6 +124,7 @@ export default function Notifications() {
                 </button>
               )
             })}
+            {rows && more && <button onClick={loadMore} disabled={loadingMore} className="btn-sec">{loadingMore ? 'Cargando…' : 'Ver avisos anteriores'}</button>}
           </>
         )}
       </div>

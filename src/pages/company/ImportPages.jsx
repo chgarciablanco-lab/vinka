@@ -66,7 +66,7 @@ export function ImportJobs() {
 
 /* ---------- Postulantes externos de una vacante ---------- */
 const STAGES = [['nuevo', 'Nuevo'], ['contactado', 'Contactado'], ['entrevista', 'Entrevista'], ['oferta', 'Oferta'], ['contratado', 'Contratado/a'], ['descartado', 'Descartado/a']]
-const INVITE = { enviado: 'Invitación enviada', enviando: 'Enviando…', aceptada: 'Aceptó · ya está en VINKA', cuenta_de_prueba: 'Invitación registrada (correo de prueba)', sin_configurar: 'Correo no configurado', sin_correo: 'Sin correo' }
+const INVITE = { enviado: 'Invitación enviada', enviando: 'Enviando…', aceptada: 'Aceptó · ya está en VINKA', cuenta_de_prueba: 'Invitación registrada (correo de prueba)', sin_configurar: 'Correo no configurado', sin_correo: 'Sin correo', demo: 'Invitación enviada al buzón de prueba (demostración)', simulado: 'Invitación simulada (entorno de prueba)' }
 
 export function ExternalApplicants() {
   const { id } = useParams()
