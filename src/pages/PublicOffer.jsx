@@ -5,6 +5,7 @@ import { ErrorBox, Field, Spinner, Svg } from '../components/ui'
 import { OfferLetter } from '../components/OfferLetter'
 import { downloadOfferPdf } from '../lib/offerPdf'
 import { StatusLink } from '../components/StatusLink'
+import { LoadError } from '../components/LoadError'
 
 const fmt = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '')
 
@@ -19,7 +20,7 @@ export default function PublicOffer() {
   const [pdfBusy, setPdfBusy] = useState(false)
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('public_ext_offer', { p_token: token })
-    if (error) { setErr(errMsg(error)); setD(null) } else setD(data || null)
+    if (error) setD('error'); else setD(data || null)
   }, [token])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (d?.company) document.title = `Carta oferta · ${d.company.display_name} · VINKA` }, [d])
@@ -38,12 +39,18 @@ export default function PublicOffer() {
   }
 
   if (d === undefined) return <Spinner />
+  if (d === 'error') return (
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 bg-[#FAF7F9] px-5 pb-10 pt-8">
+      <span className="font-display text-[20px] font-bold tracking-wide">VINKA</span>
+      <LoadError what="tu carta oferta" onRetry={() => { setD(undefined); load() }} />
+    </div>
+  )
   if (!d) return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 bg-[#FAF7F9] px-5 pb-10 pt-8">
       <span className="font-display text-[20px] font-bold tracking-wide">VINKA</span>
       <div className="card flex flex-col gap-2 p-5">
         <h1 className="text-[19px] font-bold">Este enlace no es válido</h1>
-        <p className="text-sm text-tinta-2">Si esperabas una carta oferta, escríbele a la empresa para que te envíe un enlace nuevo.</p>
+        <p className="text-sm text-tinta-2">Revisa que esté completo. Si esperabas una carta oferta, escríbele a la empresa para que te envíe un enlace nuevo.</p>
       </div>
     </div>
   )

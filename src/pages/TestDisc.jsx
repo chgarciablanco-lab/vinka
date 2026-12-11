@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { ErrorBox, Logo, Spinner } from '../components/ui'
+import { LoadError } from '../components/LoadError'
 
 // Test DISC VINKA: se responde con un enlace de un solo uso, sin cuenta. La persona no ve resultados.
 const SESSION_KEY = 'vinka-disc-session'
@@ -31,9 +32,12 @@ export default function TestDisc() {
   const [busy, setBusy] = useState(false)
   const [agree, setAgree] = useState(false)
 
+  const [tries, setTries] = useState(0)
   useEffect(() => {
+    setT(null)
     supabase.rpc('disc_open', { p_token: token }).then(({ data, error }) => {
-      if (error) return setT({ status: 'error' })
+      // «carga» = falla del servidor o de la conexión: se puede reintentar; el estado del test no cambia
+      if (error) return setT({ status: 'carga' })
       setT(data)
       if (data?.status === 'en_curso') {
         const done = new Set(data.answered || [])
@@ -42,9 +46,10 @@ export default function TestDisc() {
         setPicks(Object.fromEntries([...done].map((b) => [b, { m: -1, l: -1, saved: true }])))
       }
     })
-  }, [token])
+  }, [token, tries])
 
   if (!t) return <Spinner />
+  if (t.status === 'carga' && step !== 'done') return <Shell><LoadError what="el test" onRetry={() => setTries((n) => n + 1)} /></Shell>
   if (['no_existe', 'vencido', 'error', 'completado'].includes(t.status) && step !== 'done') {
     const msg = t.status === 'completado' ? ['Test respondido', 'Este test ya fue respondido. ¡Gracias!']
       : t.status === 'vencido' ? ['Enlace vencido', 'El enlace venció. Pide uno nuevo a quien te lo envió.']

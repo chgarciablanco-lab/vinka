@@ -66,8 +66,9 @@ export default function EmpleoLanding() {
     <div className="min-h-full bg-rosa-fondo text-tinta">
       <header className="sticky top-0 z-30 border-b border-[#F1E4EB] bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5">
-          <Link to="/portada/empleo" className="flex items-baseline gap-1.5" aria-label="VINKA Empleo, inicio">
-            <span className="font-display text-[22px] font-bold tracking-wide">VINKA</span><span className="font-display text-[15px] font-semibold text-rosa-accion">Empleo</span>
+          <Link to="/portada/empleo" className="flex items-baseline gap-1.5">
+            {/* Nombre accesible = texto visible («VINKA Empleo») + «inicio» solo para lectores de pantalla */}
+            <span className="font-display text-[22px] font-bold tracking-wide">VINKA</span> <span className="font-display text-[15px] font-semibold text-rosa-accion">Empleo</span><span className="sr-only">, inicio</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-semibold text-tinta-2 md:flex" aria-label="Menú principal">
             <a href="#vacantes" className="hover:text-rosa-texto">Vacantes</a>

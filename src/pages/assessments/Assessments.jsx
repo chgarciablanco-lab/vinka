@@ -2,6 +2,7 @@
 // la IA redacta un borrador que la persona revisa, edita, cierra y descarga en Word o PDF. El postulante nunca lo ve.
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { MAX_ANNEX, loadAnnex } from '../../lib/annex'
 import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { ErrorBox, Screen, Sheet, Spinner, Svg, Toast, TopBar } from '../../components/ui'
@@ -52,16 +53,6 @@ async function uploadFile(assessmentId, candId, kind, file) {
   try {
     await rpc('eval_add_file', { p_eval: assessmentId, p_cand: candId, p_kind: kind, p_name: name, p_path: path, p_mime: mime, p_size: file.size, p_text: text ? text.slice(0, 200000) : null })
   } catch (e) { await supabase.storage.from('evaluaciones').remove([path]); throw e }
-}
-
-/** Contenido de los reportes de test en PDF, para el anexo del informe (los que no se puedan leer se omiten) */
-async function loadAnnex(files) {
-  const out = []
-  for (const f of files.slice(0, 6)) {
-    const { data } = await supabase.storage.from('evaluaciones').download(f.path)
-    if (data) out.push(new Uint8Array(await data.arrayBuffer()))
-  }
-  return out
 }
 
 function UsageChip({ usage }) {
@@ -352,15 +343,24 @@ function ReportEditor({ report, canEdit, meta, candId, disc = null, annexFiles =
     } catch (e) { setErr(e.message) }
     setBusy('')
   }
-  const exp = async (kind) => {
-    setBusy(kind); setErr('')
+  // partial: anexos que faltan en el PDF; se muestran y la persona decide reintentar o descargar sin ellos (queda escrito en el PDF)
+  const [partial, setPartial] = useState(null)
+  const exp = async (kind, accept = false) => {
+    setBusy(kind); setErr(''); setPartial(null)
     try {
       const logo = await loadLogo(meta.logoPath)
       if (kind === 'docx') await download(await buildReportDocx(s, { ...meta, logo }))
       else {
-        const annex = await loadAnnex(annexFiles)
-        if (disc) annex.unshift(new Uint8Array(await (await buildDiscPdf(disc, { ...meta, logo })).blob.arrayBuffer()))
-        await download(await buildReportPdf(s, { ...meta, logo }, { annex }))
+        const { items, failed, skipped } = await loadAnnex(annexFiles)
+        const annex = [...items]
+        if (disc) annex.unshift({ name: 'Test DISC VINKA', bytes: new Uint8Array(await (await buildDiscPdf(disc, { ...meta, logo })).blob.arrayBuffer()) })
+        const missingBefore = [...failed.map((n) => `${n} (no se pudo descargar)`), ...skipped.map((n) => `${n} (sobre el máximo de ${MAX_ANNEX})`)]
+        if (missingBefore.length && !accept) { setPartial({ missing: missingBefore }); setBusy(''); return }
+        const pdf = await buildReportPdf(s, { ...meta, logo }, { annex, missing: missingBefore })
+        const unreadable = pdf.unreadable.map((n) => `${n} (archivo ilegible)`)
+        if (unreadable.length && !accept) { setPartial({ missing: [...missingBefore, ...unreadable] }); setBusy(''); return }
+        await download(pdf)
+        onToast(`PDF descargado con ${pdf.included.length} ${pdf.included.length === 1 ? 'anexo' : 'anexos'}${missingBefore.length + unreadable.length ? ` (faltan ${missingBefore.length + unreadable.length}, indicados en el PDF)` : ''}.`)
       }
     } catch { setErr('No pudimos generar el archivo. Inténtalo de nuevo.') }
     setBusy('')
@@ -431,7 +431,15 @@ function ReportEditor({ report, canEdit, meta, candId, disc = null, annexFiles =
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{textField('renta', 2)}{textField('disponibilidad', 2)}</div>
       {((s.tests || []).length > 0 || annexFiles.length > 0 || disc) && <div className="flex flex-col gap-1"><span className="text-[13px] font-semibold">Anexo de tests</span>{(s.tests || []).map((t, i) => <p key={i} className="text-[13px] text-tinta-2"><b>{t.nombre}:</b> {t.resumen}</p>)}
-        {annexFiles.length + (disc ? 1 : 0) > 0 && <span className="text-xs text-tinta-3">El PDF incluye al final {[disc && 'el reporte del test DISC VINKA', annexFiles.length && (annexFiles.length === 1 ? 'el reporte de test subido' : `los ${annexFiles.length} reportes de test subidos`)].filter(Boolean).join(' y ')}. En Word se adjuntan por separado.</span>}</div>}
+        {annexFiles.length + (disc ? 1 : 0) > 0 && <span className="text-xs text-tinta-3">El PDF incluye al final {[disc && 'el reporte del test DISC VINKA', annexFiles.length && (Math.min(annexFiles.length, MAX_ANNEX) === 1 ? 'el reporte de test subido' : `${annexFiles.length > MAX_ANNEX ? 'los primeros' : 'los'} ${Math.min(annexFiles.length, MAX_ANNEX)} reportes de test subidos`)].filter(Boolean).join(' y ')}{annexFiles.length > MAX_ANNEX ? ` (máximo ${MAX_ANNEX}; ${annexFiles.length - MAX_ANNEX} no se incluirán)` : ''}. En Word se adjuntan por separado.</span>}</div>}
+      {partial && (
+        <div role="alert" className="flex flex-col gap-2 rounded-xl border border-[#F4C7C3] bg-[#FEF3F2] p-3 text-sm text-[#7A1E14]" data-testid="annex-partial">
+          <b>El PDF quedaría incompleto. Faltan:</b>
+          <ul className="list-disc pl-5">{partial.missing.map((m) => <li key={m}>{m}</li>)}</ul>
+          <div className="grid grid-cols-2 gap-2"><button className="btn-sm h-10 border border-linea bg-white text-tinta" disabled={!!busy} onClick={() => exp('pdf')}>Reintentar</button><button className="btn-sm h-10 bg-[#B42318] text-white" disabled={!!busy} onClick={() => exp('pdf', true)}>Descargar sin ellos</button></div>
+          <span className="text-xs">Si lo descargas igual, el PDF dirá qué reportes no incluye.</span>
+        </div>
+      )}
       <ErrorBox>{err}</ErrorBox>
       {canEdit && (
         <div className="flex flex-wrap gap-2">

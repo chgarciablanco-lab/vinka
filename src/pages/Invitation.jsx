@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Empty, ErrorBox, Logo, Screen, Spinner, TopBar } from '../components/ui'
+import { LoadError } from '../components/LoadError'
 
 import { INVITE_KEY, savePendingInvite, readPendingInvite } from '../lib/invite'
 export { INVITE_KEY, savePendingInvite, readPendingInvite }
@@ -14,15 +15,14 @@ export default function Invitation() {
   const nav = useNavigate()
   const { session, profile, candidate } = useAuth()
   const [inv, setInv] = useState(null)
+  const [tries, setTries] = useState(0)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
-    supabase.rpc('get_invitation', { p_token: token }).then(({ data, error }) => {
-      if (error) setErr(errMsg(error))
-      setInv(data?.[0] || false)
-    })
-  }, [token])
+    setInv(null)
+    supabase.rpc('get_invitation', { p_token: token }).then(({ data, error }) => setInv(error ? 'error' : data?.[0] || false), () => setInv('error'))
+  }, [token, tries])
 
   const accept = async () => {
     setErr(''); setBusy(true)
@@ -34,6 +34,8 @@ export default function Invitation() {
   }
 
   if (inv === null) return <Spinner />
+  // Falla del servidor o de la conexión ≠ invitación inexistente
+  if (inv === 'error') return <Screen><TopBar back="/" title="" /><div className="p-6"><LoadError what="tu invitación" onRetry={() => setTries((t) => t + 1)} /></div></Screen>
   if (inv === false) return (
     <Screen><TopBar back="/" title="" /><div className="p-6"><Empty title="Invitación no disponible">El enlace no es válido o la empresa ya no está activa en VINKA.</Empty></div></Screen>
   )

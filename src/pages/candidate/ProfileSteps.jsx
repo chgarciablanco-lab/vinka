@@ -239,13 +239,24 @@ export function StepIntro({ onDone, edit }) {
     setVideoPath(path); setBusy(false); refresh()
   }
 
+  // Quitar el video: primero se quita del perfil (así nunca queda un enlace roto) y después se borra el archivo.
+  // Cada paso se comprueba: si el perfil no se guarda, nada cambia; si el archivo no se borra, se avisa y se puede reintentar.
+  const [pendingFile, setPendingFile] = useState(null)
+  const deleteFile = async (path) => {
+    const { error } = await supabase.storage.from('videos').remove([path])
+    if (error) { setPendingFile(path); setErr('Tu video ya no aparece en tu perfil, pero el archivo no se pudo borrar. Toca «Reintentar borrado».'); return false }
+    setPendingFile(null); return true
+  }
   const removeVideo = async () => {
     if (!videoPath) return
-    setBusy(true)
-    await supabase.storage.from('videos').remove([videoPath])
-    await saveCandidate(user.id, { video_path: null }).catch(() => {})
-    setVideoPath(null); setBusy(false); refresh()
+    setErr(''); setBusy(true)
+    try { await saveCandidate(user.id, { video_path: null }) } catch (e) { setBusy(false); return setErr(`No se pudo quitar el video: ${errMsg(e)}`) }
+    const path = videoPath
+    setVideoPath(null); refresh()
+    await deleteFile(path)
+    setBusy(false)
   }
+  const retryDelete = async () => { setErr(''); setBusy(true); if (await deleteFile(pendingFile)) setErr(''); setBusy(false) }
 
   const submit = async (skip) => {
     setErr(''); setBusy(true)
@@ -286,6 +297,7 @@ export function StepIntro({ onDone, edit }) {
               <button className="btn-sm bg-morado text-white" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'Subiendo…' : videoPath ? 'Repetir' : 'Grabar o subir'}</button>
               <button className="btn-sm border border-linea bg-white" disabled={!videoPath || busy} onClick={removeVideo}>Borrar video</button>
             </div>
+            {pendingFile && <button className="btn-sm border border-[#E4A8A1] bg-white text-[#7A1E14]" disabled={busy} onClick={retryDelete}>Reintentar borrado</button>}
           </div>
         ) : (
           <label className="flex flex-col gap-1.5">

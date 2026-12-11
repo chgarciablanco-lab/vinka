@@ -9,6 +9,7 @@ import { Chips, Empty, ErrorBox, Field, Sheet, Spinner, Svg, Toast } from '../..
 import { Bell } from '../../components/Bell'
 import { MeAvatar, VacTabs } from '../advisor/Hub'
 import { pl, plw } from '../../lib/text'
+import { LoadError } from '../../components/LoadError'
 
 const DURS = [20, 30, 45, 60]
 const HOURS = Array.from({ length: 29 }, (_, i) => { const m = 7 * 60 + i * 30; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }) // 07:00–21:00
@@ -25,6 +26,7 @@ export default function Agenda() {
   const [jf, setJf] = useState('')
   const [ext, setExt] = useState([])
 
+  const [fail, setFail] = useState(false)
   const load = useCallback(async () => {
     const from = new Date(); from.setDate(1); from.setMonth(from.getMonth() - 1); from.setHours(0, 0, 0, 0)
     const to = new Date(); to.setMonth(to.getMonth() + 4)
@@ -32,7 +34,9 @@ export default function Agenda() {
       supabase.rpc('company_agenda', { p_company: company.id, p_from: from.toISOString(), p_to: to.toISOString() }),
       supabase.rpc('company_ext_agenda', { p_company: company.id, p_from: from.toISOString(), p_to: to.toISOString() }),
     ])
-    if (error) setErr(errMsg(error))
+    // Falla del servidor ≠ «sin horarios»: se muestra el error con «Reintentar» en vez del calendario vacío
+    if (error || x.error) { setFail(true); return }
+    setFail(false)
     setExt(x.data || [])
     setRows(data || [])
   }, [company])
@@ -120,7 +124,8 @@ export default function Agenda() {
             ))}
           </div>
         )}
-        {rows == null ? <Spinner /> : <Calendar selected={day} onSelect={setDay} marks={marks} allowPast />}
+        {fail ? <LoadError what="tu agenda" onRetry={() => { setFail(false); setRows(null); load() }} /> : rows == null ? <Spinner /> : <Calendar selected={day} onSelect={setDay} marks={marks} allowPast />}
+        {!fail && <>
         <div className="flex items-center gap-4 text-xs text-tinta-3">
           <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-rosa" />Horarios libres</span>
           <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-naranja" />Entrevistas reservadas</span>
@@ -165,6 +170,7 @@ export default function Agenda() {
             )
           })}
         </div>
+        </>}
       </div>
 
       <Sheet open={open} onClose={() => setOpen(false)} title="Agregar disponibilidad">

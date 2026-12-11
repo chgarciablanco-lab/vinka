@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { supabase, errMsg } from '../lib/supabase'
 import { ErrorBox } from './ui'
 import { extLink, waPhone } from './ExtInterview'
+import { useEmailChannel } from '../lib/emailChannel'
 
 // Ficha de un postulante sin cuenta: compartir su página «Tu proceso» (en qué etapa va, sin crear cuenta)
 export function ExtStatusCard({ eid, name, phone, company, token, onChange }) {
@@ -9,6 +10,7 @@ export function ExtStatusCard({ eid, name, phone, company, token, onChange }) {
   const [copied, setCopied] = useState(false)
   const [ask, setAsk] = useState(false)
   const [err, setErr] = useState('')
+  const { real: mailReal } = useEmailChannel()
   const first = String(name || '').split(' ')[0]
   const link = extLink(path)
   const text = `Hola ${first}, aquí puedes ver en qué va tu postulación${company ? ` en ${company}` : ''}, sin crear cuenta: ${link}`
@@ -27,7 +29,8 @@ export function ExtStatusCard({ eid, name, phone, company, token, onChange }) {
         <span className="text-[15px] font-semibold">Estado del proceso</span>
         <span className="rounded-full bg-[#F7F0FB] px-2 py-0.5 text-[11px] font-semibold text-[#6B2E8F]">Sin cuenta en VINKA</span>
       </div>
-      <span className="text-sm text-tinta-2">Comparte este enlace para que {first} vea en qué etapa va, su entrevista y su carta, sin crear cuenta. También va en cada correo.</span>
+      <span className="text-sm text-tinta-2">Comparte este enlace para que {first} vea en qué etapa va, su entrevista y su carta, sin crear cuenta.{mailReal ? ' También va en cada correo.' : ''}</span>
+      {!mailReal && <span className="rounded-xl bg-naranja-palido p-3 text-sm text-[#4A2A00]" data-testid="demo-share"><b>Los correos aún no le llegan a {first}</b> (VINKA está en modo demostración). Envíale este enlace por WhatsApp o cópialo para que siga su proceso.</span>}
       <ErrorBox>{err}</ErrorBox>
       <div className={`grid gap-2 ${wa ? 'grid-cols-2' : 'grid-cols-1'}`}>
         {wa && <a href={`https://wa.me/${wa}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" className="btn-sm h-11 bg-[#1E6B3F] text-white">Enviar por WhatsApp</a>}

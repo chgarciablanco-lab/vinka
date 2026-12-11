@@ -4,6 +4,7 @@ import { supabase, errMsg } from '../lib/supabase'
 import { calendarLinks, fmtDayLong, fmtTime, minutes } from '../lib/dates'
 import { ErrorBox, Field, Spinner, Svg } from '../components/ui'
 import { StatusLink } from '../components/StatusLink'
+import { LoadError } from '../components/LoadError'
 
 // Página del postulante SIN cuenta: ve la entrevista que le propuso la empresa y la confirma o pide otro horario.
 // Solo funciona con su enlace personal; muestra lo justo (empresa, vacante, día, hora y lugar).
@@ -17,7 +18,8 @@ export default function PublicInterview() {
 
   const load = useCallback(async () => {
     const { data, error } = await supabase.rpc('public_ext_interview', { p_token: token })
-    if (error) { setErr(errMsg(error)); setD(null) } else setD(data || null)
+    // Falla del servidor o de la conexión ≠ enlace inválido: se ofrece reintentar en el mismo enlace
+    if (error) setD('error'); else setD(data || null)
   }, [token])
   useEffect(() => { load() }, [load])
   useEffect(() => { if (d?.company) document.title = `Entrevista · ${d.company} · VINKA` }, [d])
@@ -35,20 +37,21 @@ export default function PublicInterview() {
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 bg-[#FAF7F9] px-5 pb-10 pt-8">
       <span className="font-display text-[20px] font-bold tracking-wide">VINKA</span>
       {children}
-      {d && <StatusLink kind="entrevista" token={token} />}
+      {d && d !== 'error' && <StatusLink kind="entrevista" token={token} />}
       <p className="mt-auto pt-6 text-center text-xs leading-relaxed text-tinta-suave">VINKA nunca te pedirá pagar para postular ni para ser contratado/a.</p>
     </div>
   )
+  if (d === 'error') return shell(<LoadError what="tu entrevista" onRetry={() => { setD(undefined); load() }} />)
   if (!d) return shell(
     <div className="card flex flex-col gap-2 p-5">
-      <h1 className="text-[19px] font-bold">Este enlace no es válido o ya venció</h1>
-      <p className="text-sm text-tinta-2">Si esperabas una entrevista, escríbele a la empresa para que te envíe un enlace nuevo.</p>
+      <h1 className="text-[19px] font-bold">Este enlace no es válido</h1>
+      <p className="text-sm text-tinta-2">Revisa que esté completo. Si esperabas una entrevista, escríbele a la empresa para que te envíe un enlace nuevo.</p>
     </div>,
   )
 
   const place = d.mode === 'online' ? (d.meeting_url ? (d.status === 'confirmada' ? 'Videollamada' : 'Videollamada (verás el enlace al confirmar)') : 'Videollamada (la empresa te enviará el enlace)') : [d.address, d.comuna].filter(Boolean).join(', ')
   const cal = calendarLinks({ title: `Entrevista con ${d.company}${d.job_title ? ` · ${d.job_title}` : ''}`, start: d.starts_at, end: d.ends_at,
-    location: d.mode === 'online' ? d.meeting_url || 'Online' : place, details: d.notes || '' })
+    location: d.mode === 'online' ? d.meeting_url || 'Online' : place, details: d.notes || '', uid: d.cal_uid })
   const status = {
     propuesta: null,
     confirmada: ['bg-[#EAF6EF] border-[#A9D9BC] text-[#134A2B]', <><b>¡Confirmaste tu entrevista!</b> {d.company} ya lo sabe. Si después no puedes, pide otro horario aquí mismo.</>],

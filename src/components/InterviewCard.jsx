@@ -20,7 +20,7 @@ export function InterviewCard({ iv, role, onChange, compact = false }) {
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`
   const cal = calendarLinks({
     title: `Entrevista VINKA · ${iv.job_title || ''} · ${other}`,
-    start: iv.starts_at, end: iv.ends_at, location: place,
+    start: iv.starts_at, end: iv.ends_at, location: place, uid: `entrevista-${iv.match_id || iv.id}`,
     details: `${online ? 'Videollamada: ' + iv.meeting_url : 'Dirección: ' + place}${iv.notes ? '\n' + iv.notes : ''}`,
   })
   const ended = new Date(iv.ends_at) < new Date()

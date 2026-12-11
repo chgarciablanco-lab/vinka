@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
+import { LoadError } from '../components/LoadError'
 import { useAuth } from '../lib/auth'
 import { Empty, ErrorBox, Screen, Spinner, TopBar } from '../components/ui'
 import { NotifyCard } from '../components/NotifyCard'
@@ -48,6 +49,7 @@ export default function Notifications() {
   const [more, setMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [fail, setFail] = useState(false)
   const [err, setErr] = useState('')
   const [settings, setSettings] = useState(false)
   // Avisos (sin los de mensajes de chat), de a PAGE; el contador de pendientes es el real, no el de la página cargada
@@ -57,8 +59,10 @@ export default function Notifications() {
     if (!error) setUnread(c || 0)
   }
   const load = async () => {
+    setFail(false)
     const { data, error } = await page(0)
-    if (error) setErr(errMsg(error)); else { setRows(data || []); setMore((data || []).length === PAGE) }
+    // Falla al cargar: un solo estado (error con «Reintentar»), nunca error y «cargando» a la vez
+    if (error) setFail(true); else { setRows(data || []); setMore((data || []).length === PAGE) }
     count()
   }
   const loadMore = async () => {
@@ -107,7 +111,7 @@ export default function Notifications() {
             <InstallBanner />
             {unread > 0 && <button onClick={readAll} className="self-end text-sm font-semibold text-rosa-texto">Marcar todos como leídos ({unread})</button>}
             <ErrorBox>{err}</ErrorBox>
-            {rows == null ? <Spinner /> : rows.length === 0 ? (
+            {fail && rows == null ? <LoadError what="tus avisos" onRetry={load} /> : rows == null ? <Spinner /> : rows.length === 0 ? (
               <Empty title="Sin avisos todavía">Aquí verás tus matches, entrevistas y cada avance de tus procesos.</Empty>
             ) : rows.map((n) => {
               const [color, path] = ICON[n.kind] || ['#302538', 'M12 8v5M12 16.5v.5M12 21a9 9 0 110-18 9 9 0 010 18z']

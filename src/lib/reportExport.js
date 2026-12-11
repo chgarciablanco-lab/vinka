@@ -254,23 +254,27 @@ async function pdfKit(meta, fonts) {
   return k
 }
 
-// Agrega al final las páginas de los reportes de test (PDF) como anexo
-async function appendPdfs(bytes, extra) {
-  if (!extra?.length) return bytes
+// Agrega al final las páginas de los reportes de test (PDF) como anexo. Cada anexo es { name, bytes } (o solo los bytes).
+// Devuelve qué se incorporó y qué no se pudo leer, para no entregar un informe incompleto sin advertirlo.
+export async function appendPdfs(bytes, extra) {
+  const res = { included: [], unreadable: [] }
+  if (!extra?.length) return { bytes, ...res }
   const { PDFDocument } = await import('pdf-lib')
   const out = await PDFDocument.load(bytes)
-  for (const x of extra) {
+  for (const [i, x] of extra.entries()) {
+    const name = x?.name || `Anexo ${i + 1}`
     try {
-      const src = await PDFDocument.load(x, { ignoreEncryption: true })
+      const src = await PDFDocument.load(x?.bytes || x, { ignoreEncryption: true })
       const pages = await out.copyPages(src, src.getPageIndices())
       pages.forEach((pg) => out.addPage(pg))
-    } catch { /* un PDF dañado no impide el informe */ }
+      res.included.push({ name, pages: pages.length })
+    } catch { res.unreadable.push(name) }
   }
-  return out.save()
+  return { bytes: await out.save(), ...res }
 }
 
 /** PDF del informe (A4). annex: contenido (ArrayBuffer/Uint8Array) de los reportes de test en PDF, que se agregan al final */
-export async function buildReportPdf(s, meta, { fonts, annex = [] } = {}) {
+export async function buildReportPdf(s, meta, { fonts, annex = [], missing = [] } = {}) {
   const k = await pdfKit(meta, fonts)
   k.cover('EVALUACIÓN PSICOLABORAL', [`Candidato: ${meta.person}`, `Cargo: ${meta.title}`, meta.client ? `Empresa: ${meta.client}` : null])
   k.head('1) Antecedentes y Experiencia Profesional:', true)
@@ -288,11 +292,13 @@ export async function buildReportPdf(s, meta, { fonts, annex = [] } = {}) {
   k.rich(s.disponibilidad || 'No abordada en la entrevista.', { lead: 'Disponibilidad:  ' })
   if ((s.tests || []).length || annex.length) {
     k.head('ANEXO TEST:', true); (s.tests || []).forEach((t, i) => k.rich(t.resumen, { lead: `${i + 1}. ${t.nombre}: ` }))
-    k.rich(annex.length ? 'A continuación se adjuntan los reportes completos de los tests.' : 'Los reportes completos de los tests se adjuntan por separado.', { size: 9.5, justify: false })
+    k.rich(annex.length ? `A continuación se adjuntan los reportes completos de los tests: ${annex.map((x, i) => x?.name || `Anexo ${i + 1}`).join('; ')}.` : 'Los reportes completos de los tests se adjuntan por separado.', { size: 9.5, justify: false })
+    // Exportación parcial confirmada: el propio PDF dice qué falta
+    if (missing.length) k.rich(`No incluidos en este PDF: ${missing.join('; ')}.`, { size: 9.5, justify: false })
   }
   k.note(AI_NOTE(meta))
-  const bytes = await appendPdfs(k.finish(), annex)
-  return { blob: new Blob([bytes], { type: 'application/pdf' }), name: fileName(meta, 'pdf') }
+  const r = await appendPdfs(k.finish(), annex)
+  return { blob: new Blob([r.bytes], { type: 'application/pdf' }), name: fileName(meta, 'pdf'), included: r.included, unreadable: r.unreadable }
 }
 
 

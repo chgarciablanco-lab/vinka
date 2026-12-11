@@ -106,7 +106,7 @@ async function ctxFor(b, device, { logged, rpc, calls }) {
     { const calls = []
       let ctx = await ctxFor(b, device, { logged: false, calls, rpc: { public_ext_interview: null } }); let p = await ctx.newPage()
       await go(p, '/entrevista/' + TOK)
-      out.push(`[${label}] enlace inválido: «Este enlace no es válido o ya venció»: ` + /Este enlace no es válido o ya venció/.test(await p.locator('body').innerText()))
+      out.push(`[${label}] enlace inválido: «Este enlace no es válido»: ` + /Este enlace no es válido/.test(await p.locator('body').innerText()))
       await ctx.close()
       ctx = await ctxFor(b, device, { logged: false, calls, rpc: { public_ext_interview: { first_name: 'Ana', company: 'Nova Retail', job_title: 'Bodeguero/a', starts_at: START, ends_at: END, mode: 'presencial', meeting_url: '', address: 'Av. Siempre Viva 123', comuna: 'Talca', notes: '', status: 'cancelada', candidate_note: '', cancel_reason: 'Se cerró la vacante', can_respond: false } } }); p = await ctx.newPage()
       await go(p, '/entrevista/' + TOK); const t = await p.locator('body').innerText()

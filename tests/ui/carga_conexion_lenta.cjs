@@ -14,6 +14,9 @@ const { chromium, devices } = require('playwright')
     await p.waitForLoadState('networkidle'); const tIdle = Date.now() - t0
     const lcp = await p.evaluate(() => new Promise((res) => new PerformanceObserver((l) => { const e = l.getEntries(); res(Math.round(e[e.length - 1].startTime)) }).observe({ type: 'largest-contentful-paint', buffered: true })))
     out.push(`${name}: texto visible ${tText} ms · LCP ${lcp} ms · todo cargado ${tIdle} ms · ${Math.round(bytes / 1024)} KB transferidos (sin comprimir)`)
+    // Comprobación explícita (antes solo informaba cifras): el contenido principal aparece en un tiempo razonable
+    const limit = net ? 12000 : 4000
+    out.push(`${name}: el contenido principal aparece en menos de ${limit / 1000} s (${tText} ms): ` + (tText < limit))
     await ctx.close()
   }
   console.log(out.join('\n')); await b.close()
