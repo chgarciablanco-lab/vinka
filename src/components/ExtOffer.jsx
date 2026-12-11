@@ -20,7 +20,7 @@ const day = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('es-CL', { 
 const waPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length === 9 && d.startsWith('9') ? '56' + d : d.length === 11 && d.startsWith('56') ? d : '' }
 const waOffer = (o, name, company) => `Hola ${String(name || '').split(' ')[0]}, te escribo de ${company || 'la empresa'}. Te enviamos una carta oferta para el cargo de ${o.position}. Puedes verla y responderla aquí (no necesitas crear cuenta): ${extLink(o.path)}`
 
-export function ExtOfferCard({ eid, name, phone, company, job, canManage, closed, onChange }) {
+export function ExtOfferCard({ eid, name, phone, company, job, canManage, closed, onHire, onChange }) {
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
   const [form, setForm] = useState(false)
@@ -79,7 +79,8 @@ export function ExtOfferCard({ eid, name, phone, company, job, canManage, closed
           </div>
           {last.status === 'por_aprobar' && <span className="text-xs text-tinta-3">{last.sender ? `${last.sender} la preparó. ` : ''}Se enviará cuando un administrador la apruebe.</span>}
           {last.status === 'rechazada' && last.response_note && <div className="rounded-xl bg-[#FEF3F2] p-3 text-sm text-[#912018]">Comentario de {name.split(' ')[0]}: “{last.response_note}”</div>}
-          {last.status === 'aceptada' && <div className="rounded-xl bg-[#EAF6EF] p-3 text-sm text-[#134A2B]"><b>¡{name.split(' ')[0]} aceptó la oferta!</b>{last.response_note && <> “{last.response_note}”</>}</div>}
+          {last.status === 'aceptada' && <div className="rounded-xl bg-[#EAF6EF] p-3 text-sm text-[#134A2B]"><b>¡{name.split(' ')[0]} aceptó la oferta!</b>{last.response_note && <> “{last.response_note}”</>}{!closed && <> Aún no figura como contratado/a: confírmalo cuando se concrete el ingreso.</>}</div>}
+          {last.status === 'aceptada' && !closed && canManage && onHire && <HireConfirm name={name} onConfirm={onHire} />}
           {last.status === 'enviada' && !last.expired && canManage && (
             <div className="grid grid-cols-2 gap-2">
               <a href={`https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(waOffer(last, name, company))}`} target="_blank" rel="noreferrer" className="btn-sm h-11 bg-[#1E6B3F] text-white">Enviar por WhatsApp</a>
@@ -127,6 +128,23 @@ export function ExtOfferCard({ eid, name, phone, company, job, canManage, closed
       <Sheet open={!!mail} onClose={() => setMail(null)} title="Correo de demostración">
         {mail && <MailPreview mail={mail.m} iv={null} name={name} phone={phone} company={company} fresh={false} />}
       </Sheet>
+    </div>
+  )
+}
+
+// Aceptar la carta no es contratar: alguien autorizado confirma el ingreso (queda en el historial como cambio de etapa)
+export function HireConfirm({ name, onConfirm }) {
+  const [ask, setAsk] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const first = String(name || '').split(' ')[0]
+  if (!ask) return <button className="btn-sm h-11 bg-[#1E6B3F] text-white" onClick={() => setAsk(true)}>Confirmar contratación</button>
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-[#A9D9BC] bg-white p-3 text-sm">
+      <span>¿Confirmas que {first} ingresó o firmó contrato? Pasará a <b>Contratado/a</b> y contará en tus reportes.</span>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn-sm h-10 border border-linea bg-white" onClick={() => setAsk(false)}>Cancelar</button>
+        <button className="btn-sm h-10 bg-[#1E6B3F] text-white" disabled={busy} onClick={async () => { setBusy(true); await onConfirm(); setBusy(false); setAsk(false) }}>Sí, confirmar</button>
+      </div>
     </div>
   )
 }

@@ -139,9 +139,10 @@ function Card({ c, selecting, selected, onToggle, onOpen, onMove, onAdvance, can
           {showStage && <span className="flex items-center gap-1 text-[11px] font-semibold" style={{ color: colorOf(c.stage) }}><span className="h-1.5 w-1.5 rounded-full" style={{ background: colorOf(c.stage) }} />{SHORT[c.stage]}</span>}
         </span>
       </button>
-      {(c.saved || c.knocked_out || c.kind === 'externo' || c.fit != null || c.eval_n > 0 || c.next_interview || c.tags?.length > 0 || sug) && (
+      {(c.saved || c.offer_accepted || c.knocked_out || c.kind === 'externo' || c.fit != null || c.eval_n > 0 || c.next_interview || c.tags?.length > 0 || sug) && (
         <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
           {sug && <span className="rounded-md bg-[#FFF4D6] px-1.5 py-0.5 text-[#7A5200]">{sug.by_name} {suggestionText(sug)}</span>}
+          {c.offer_accepted && <span className="rounded-md bg-[#EAF6EF] px-1.5 py-0.5 text-[#134A2B]">Oferta aceptada · confirmar ingreso</span>}
           {c.saved && <span className="rounded-md bg-[#FFF4D6] px-1.5 py-0.5 text-[#7A5200]">Guardada</span>}
           {c.knocked_out && <span className="rounded-md bg-[#FEF3F2] px-1.5 py-0.5 text-[#912018]">No cumple filtro</span>}
           {c.kind === 'externo' && <span className="rounded-md bg-[#EEF2FA] px-1.5 py-0.5 text-[#2C4A8A]">{c.source === 'externo' ? 'Otro portal' : c.source}</span>}

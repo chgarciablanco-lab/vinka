@@ -7,6 +7,7 @@ import { ErrorBox, Field, Spinner, Svg } from '../components/ui'
 import { FeaturedBadge, trackPromo } from '../lib/promo'
 import { HelpBubble } from '../components/HelpChat'
 import { PhotoGallery } from '../components/CompanyPhotos'
+import { LoadError } from '../components/LoadError'
 
 const fmt = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })
 
@@ -29,6 +30,22 @@ function Shell({ children }) {
   )
 }
 
+// Carga pública: undefined = cargando, null = no existe o no está disponible, 'error' = falla transitoria (se puede reintentar)
+function usePublic(rpc, args, key) {
+  const [d, setD] = useState()
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let live = true
+    setD(undefined)
+    supabase.rpc(rpc, args).then(({ data, error }) => live && setD(error ? 'error' : data || null), () => live && setD('error'))
+    return () => { live = false }
+  }, [key, tries]) // eslint-disable-line react-hooks/exhaustive-deps
+  return [d, () => setTries((t) => t + 1)]
+}
+function RetryPage({ what, onRetry }) {
+  return <Shell><LoadError what={what} onRetry={onRetry} /></Shell>
+}
+
 const meta = (j) => [j.comuna, j.modality, j.schedule, j.contract].filter(Boolean).join(' · ')
 
 function NotFound({ what }) {
@@ -46,11 +63,11 @@ function NotFound({ what }) {
 /** /empleos/:slug — todas las vacantes abiertas de una empresa verificada */
 export function PublicCompany() {
   const { slug } = useParams()
-  const [d, setD] = useState()
-  useEffect(() => { supabase.rpc('public_company', { p_slug: slug }).then(({ data }) => setD(data || null)) }, [slug])
+  const [d, retry] = usePublic('public_company', { p_slug: slug }, slug)
   useEffect(() => { if (d?.company) document.title = `Empleos en ${d.company.display_name} · VINKA` }, [d])
   useEffect(() => { if (d?.jobs) trackPromo(d.jobs.map((j) => j.promotion_id)) }, [d])
   if (d === undefined) return <Spinner />
+  if (d === 'error') return <RetryPage what="esta página de empleos" onRetry={retry} />
   if (!d) return <NotFound what="Esta página de empleos" />
   const c = d.company
   return (
@@ -82,14 +99,14 @@ export function PublicCompany() {
 export function PublicJob() {
   const { id } = useParams()
   const { session, profile } = useAuth()
-  const [d, setD] = useState()
+  const [d, retry] = usePublic('public_job', { p_id: id }, id)
   const [f, setF] = useState({ name: '', email: '', phone: '', headline: '', note: '', consent: false, hp: '' })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
-  useEffect(() => { supabase.rpc('public_job', { p_id: id }).then(({ data }) => setD(data || null)) }, [id])
   useEffect(() => { if (d?.job) document.title = `${d.job.title} · ${d.company.display_name} · VINKA` }, [d])
   if (d === undefined) return <Spinner />
+  if (d === 'error') return <RetryPage what="esta vacante" onRetry={retry} />
   if (!d) return <NotFound what="Esta vacante" />
   const j = d.job, c = d.company
   // Al ingresar o crear la cuenta, la app vuelve a esta misma vacante

@@ -54,6 +54,12 @@ export default function PublicStatus() {
       <span className="text-tinta-2">Gracias por tu interés y por el tiempo que dedicaste a este proceso. Te deseamos mucho éxito en tu búsqueda.</span>
     </div>
   )
+  else if (of && of.status === 'aceptada') action = (
+    <div className="rounded-2xl border border-[#A9D9BC] bg-[#EAF6EF] p-4 text-[15px] leading-relaxed text-[#134A2B]">
+      <b>Aceptaste la oferta.</b> {co} confirmará tu ingreso y se pondrá en contacto contigo para el contrato y la fecha de inicio.
+      <Link to={of.path} className="mt-3 flex font-semibold text-[#134A2B] underline">Ver mi carta oferta</Link>
+    </div>
+  )
   else if (of && of.status === 'enviada') action = (
     <div className="card flex flex-col gap-2 border-naranja p-4">
       <span className="text-xs font-semibold uppercase tracking-wide text-naranja-texto">Tienes una carta oferta</span>
@@ -87,7 +93,7 @@ export default function PublicStatus() {
       {/* Descartado/a: no sabemos hasta dónde llegó, así que solo se muestra el inicio y el cierre (sin marcar etapas que no vivió) */}
       {STEPS.map((s, i) => [s, i + 1]).filter(([, n]) => !out || n === 1 || n === 5).map(([s, n]) => {
         const done = n < step, now = n === step
-        const label = n === 5 && hired ? 'Seleccionado/a' : n === 5 && out ? 'Proceso cerrado' : s
+        const label = n === 5 && hired ? 'Seleccionado/a' : n === 5 && out ? 'Proceso cerrado' : n === 4 && of?.status === 'aceptada' && !hired ? 'Oferta aceptada' : s
         return (
           <li key={s} className="flex gap-3" aria-current={now ? 'step' : undefined}>
             <div className="flex flex-col items-center">

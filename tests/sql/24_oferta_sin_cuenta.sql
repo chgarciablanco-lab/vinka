@@ -49,13 +49,13 @@ begin
   begin perform ext_offer_withdraw(o1); a := a || '/retiró'; exception when others then a := a || '/no'; end;
   out := out || E'\n4 otra empresa no ve, no envía ni retira: ' || (a = 'no/no/no');
 
-  -- 5) La persona acepta desde el enlace: aceptada, postulación Contratado/a, aviso con correo al equipo; no se puede responder dos veces
+  -- 5) La persona acepta desde el enlace: aceptada, la postulación sigue en Oferta (aceptar no es contratar), aviso con correo al equipo; no se puede responder dos veces
   perform pg_temp.anon(); a := public_ext_offer_respond(tok, true, '¡Gracias!');
   begin perform public_ext_offer_respond(tok, false, ''); msg := 'respondió'; exception when others then msg := sqlerrm; end;
   perform pg_temp.root();
-  out := out || E'\n5 acepta sin cuenta: contratada, el equipo recibe aviso con correo y no puede responder de nuevo: '
-    || (a = 'aceptada' and (select status from external_offers where id = o1) = 'aceptada' and (select stage from external_applicants where id = ext) = 'contratado'
-        and exists (select 1 from notifications where user_id = own and kind = 'offer_response' and send_email and title = 'Ana María Externa aceptó la oferta' and body = '¡Gracias!')
+  out := out || E'\n5 acepta sin cuenta: queda en Oferta (no contratada), el equipo recibe aviso con correo y no puede responder de nuevo: '
+    || (a = 'aceptada' and (select status from external_offers where id = o1) = 'aceptada' and (select stage from external_applicants where id = ext) = 'oferta'
+        and exists (select 1 from notifications where user_id = own and kind = 'offer_response' and send_email and title = 'Ana María Externa aceptó la oferta' and body like '¡Gracias!%confirma la contratación%')
         and msg = 'Esta oferta ya fue respondida.');
 
   -- 6) Aprobación interna: con aprobación obligatoria, la carta de la reclutadora queda por aprobar (sin enlace ni correo) y el Panel lo muestra
@@ -112,8 +112,8 @@ begin
         and exists (select 1 from notifications where user_id = own and kind = 'offer_expired' and title = 'Oferta vencida: Beto Externo')
         and exists (select 1 from email_outbox where related_id = (r->>'id')::uuid and kind = 'ext_offer_expired'));
 
-  -- 11) Validaciones y ficha: fecha límite pasada, falta firma, postulante ya contratado; la ficha lista las cartas con sus correos
-  perform pg_temp.act(own);
+  -- 11) Validaciones y ficha: fecha límite pasada, falta firma, postulante ya contratado (tras confirmar el ingreso); la ficha lista las cartas con sus correos
+  perform pg_temp.act(own); perform pipeline_move('externo', ext, job, 'contratado');
   begin perform ext_offer_send(ext2, base || '{"expires_on":"2020-01-01"}'); msg := 'ok'; exception when others then msg := sqlerrm; end; a := msg;
   begin perform ext_offer_send(ext2, base || '{"letter":{}}'); msg := 'ok'; exception when others then msg := sqlerrm; end; a := a || ' | ' || msg;
   begin perform ext_offer_send(ext, base); msg := 'ok'; exception when others then msg := sqlerrm; end; a := a || ' | ' || msg;

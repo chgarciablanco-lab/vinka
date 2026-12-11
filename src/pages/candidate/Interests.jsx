@@ -26,6 +26,7 @@ const STAGE_PILL = {
   contacto: ['EN CONVERSACIÓN', 'bg-[#F7F0FB] text-[#6B2E8F]', 'La empresa está en contacto contigo por el chat.'],
   entrevista: ['ENTREVISTA', 'bg-[#E7F1FB] text-[#1F4E86]', 'Tienes una entrevista en este proceso.'],
   oferta: ['OFERTA RECIBIDA', 'bg-[#FFF4D6] text-[#7A5200]', 'Te enviaron una carta oferta.'],
+  oferta_aceptada: ['OFERTA ACEPTADA', 'bg-[#EAF6EF] text-[#134A2B]', 'Aceptaste la oferta. La empresa confirmará tu ingreso.'],
   contratado: ['CONTRATADO/A', 'bg-[#EAF6EF] text-[#134A2B]', '¡Felicitaciones! Coordina tu ingreso con la empresa.'],
   descartado: ['PROCESO CERRADO', 'bg-[#F4EEF2] text-tinta-3', 'La empresa decidió no seguir contigo en esta vacante.'],
   cerrado: ['PROCESO CERRADO', 'bg-[#F4EEF2] text-tinta-3', 'Este proceso terminó.'],
@@ -104,7 +105,10 @@ export default function Interests() {
         {err && <div className="lg:col-span-2"><ErrorBox>{err}</ErrorBox></div>}
         {rows == null ? <div className="lg:col-span-2"><Spinner /></div> : list.length === 0 ? (
           <div className="lg:col-span-2"><Empty title="Nada por aquí todavía">{tab === 'invited' ? 'Cuando una empresa se interese en ti, aparecerá aquí.' : <>Sigue explorando en <Link to="/" className="font-semibold text-rosa-texto">Explorar</Link>.</>}</Empty></div>
-        ) : list.map((r) => (
+        ) : list.map((r) => {
+          // Aceptó la carta pero la empresa aún no confirma el ingreso: «Oferta aceptada», no «Contratado/a»
+          const st = r.stage === 'oferta' && offers.find((o) => o.match_id === r.match_id)?.status === 'aceptada' ? 'oferta_aceptada' : r.stage
+          return (
           <div key={r.key} className="card flex flex-col gap-2.5 p-3.5">
             <Link to={`/vacante/${r.job_id}`} className="flex items-center gap-3" aria-label={`Ver vacante completa: ${r.title}`}>
               <Avatar text={initials(r.company)} color={colorFor(r.company)} size={44} />
@@ -112,10 +116,10 @@ export default function Interests() {
                 <span className="text-[15px] font-semibold">{r.title}</span>
                 <span className="truncate text-[13px] text-tinta-3">{r.company}</span>
               </div>
-              <span className={`pill whitespace-nowrap ${(STAGE_PILL[r.stage] || STATUS_PILL[r.status] || PILL[tab])[1]}`}>{(STAGE_PILL[r.stage] || STATUS_PILL[r.status] || PILL[tab])[0]}</span>
+              <span className={`pill whitespace-nowrap ${(STAGE_PILL[st] || STATUS_PILL[r.status] || PILL[tab])[1]}`}>{(STAGE_PILL[st] || STATUS_PILL[r.status] || PILL[tab])[0]}</span>
             </Link>
             <Link to={`/vacante/${r.job_id}`} className="-mt-1 self-start text-[13px] font-semibold text-rosa-texto">Ver vacante completa →</Link>
-            {(STAGE_PILL[r.stage]?.[2] || STATUS_TXT[r.status]) && <span className="text-[13px] leading-snug text-tinta-3">{STAGE_PILL[r.stage]?.[2] || STATUS_TXT[r.status]}</span>}
+            {(STAGE_PILL[st]?.[2] || STATUS_TXT[r.status]) && <span className="text-[13px] leading-snug text-tinta-3">{STAGE_PILL[st]?.[2] || STATUS_TXT[r.status]}</span>}
             {tab === 'invited' && (
               <div className="grid grid-cols-2 gap-2">
                 <button className="btn-sm border border-linea bg-white" onClick={() => respond(r.job_id, 'pass')}>No, gracias</button>
@@ -132,7 +136,8 @@ export default function Interests() {
               </div>
             )}
           </div>
-        ))}
+          )
+        })}
       </div>
       <ScreeningSheet open={!!ask} title={ask?.title} questions={ask?.questions} onClose={() => setAsk(null)}
         onSubmit={async (answers) => { const a = ask; setAsk(null); await respond(a.job_id, 'interest', answers) }} />

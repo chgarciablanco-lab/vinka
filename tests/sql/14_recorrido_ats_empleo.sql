@@ -80,7 +80,7 @@ begin
   out := out || E'\n5c oferta enviada (etapa oferta) y aviso a la persona: ' || coalesce((((select stage from matches where id = m) = 'oferta' and exists (select 1 from notifications where user_id = cand and created_at > now() - interval '1 minute' and (kind ilike '%offer%' or kind ilike '%oferta%'))))::text, 'NULO');
   perform pg_temp.act(cand); perform respond_offer(ofr, true, 'Acepto, gracias');
   perform pg_temp.root();
-  out := out || E'\n5d oferta aceptada: contratada y aviso a la empresa: ' || coalesce((((select stage from matches where id = m) = 'contratado' and exists (select 1 from notifications where user_id = own and created_at > now() - interval '1 minute' and (kind ilike '%offer%' or kind ilike '%oferta%'))))::text, 'NULO');
+  out := out || E'\n5d oferta aceptada: sigue en Oferta (no es contratación) y aviso a la empresa: ' || coalesce((((select stage from matches where id = m) = 'oferta' and exists (select 1 from notifications where user_id = own and created_at > now() - interval '1 minute' and (kind ilike '%offer%' or kind ilike '%oferta%'))))::text, 'NULO');
   perform pg_temp.act(cand);
   out := out || E'\n5e contratada: ya no ve la opción de agendar (regla nueva): ' || coalesce((not (select can_schedule from my_matches() where match_id = m))::text, 'NULO');
 

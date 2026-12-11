@@ -145,7 +145,7 @@ ${me || 'Equipo VINKA'}
 Equipo VINKA · contacto@vinka.cl`,
   }
 }
-const SEND_ST = { enviando: ['Enviando…', 'text-tinta-3'], enviado: ['Correo enviado desde VINKA', 'text-[#2F7A4F]'], correo_propio: ['Enviado desde tu correo', 'text-[#2F7A4F]'], cuenta_de_prueba: ['No se envía a cuentas de prueba (@example.com)', 'text-tinta-3'], sin_configurar: ['Falta configurar el envío de correos', 'text-[#912018]'] }
+const SEND_ST = { enviando: ['Enviando…', 'text-tinta-3'], enviado: ['Correo enviado desde VINKA', 'text-[#2F7A4F]'], correo_propio: ['Enviado desde tu correo', 'text-[#2F7A4F]'], cuenta_de_prueba: ['No se envía a cuentas de prueba (@example.com)', 'text-tinta-3'], sin_configurar: ['Falta configurar el envío de correos', 'text-[#912018]'], demo: ['Enviado al buzón de prueba (modo demostración)', 'text-naranja-texto'], simulado: ['Simulado: en este entorno no se envían correos', 'text-tinta-3'], sin_destinatario: ['Sin correo de destino', 'text-[#912018]'] }
 const sendSt = (st) => SEND_ST[st] || (st?.startsWith('error_403') || st === 'error_403' ? ['No se pudo enviar: hay que verificar el dominio vinka.cl en Resend', 'text-[#912018]'] : st ? [`No se pudo enviar (${st})`, 'text-[#912018]'] : null)
 
 /** Cotizaciones pedidas desde la web (formulario /cotizar) */

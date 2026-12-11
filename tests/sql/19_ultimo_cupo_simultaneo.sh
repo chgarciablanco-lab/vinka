@@ -3,7 +3,7 @@
 # Se usan dos sesiones reales en paralelo; los datos se crean con un prefijo propio y se borran al final.
 # Resultado esperado: una publica, la otra recibe «Tu plan ... permite ... a la vez». Falla (código 1) si ambas publican.
 set -u
-PSQL="psql -h localhost -p 54329 -U postgres -d vinka -At -v ON_ERROR_STOP=1"
+PSQL="psql ${VINKA_DB:--h localhost -p 54329 -U postgres -d vinka} -At -v ON_ERROR_STOP=1"
 OWN=$(cat /proc/sys/kernel/random/uuid); TAG="cupo-$(date +%s)"
 $PSQL -q <<SQL >/dev/null
 insert into auth.users (id, email, raw_user_meta_data) values ('$OWN', '$TAG@cupo.test', '{"role":"company","first_name":"Olga","last_name":"Cupo"}');
