@@ -97,7 +97,7 @@ export function CompanyPhotosEditor({ company, canEdit, onSaved }) {
 export function PhotoGallery({ jobId, companyName = '' }) {
   const [list, setList] = useState([])
   const [open, setOpen] = useState(null)
-  useEffect(() => { if (!jobId) return; supabase.rpc('job_photos', { p_job: jobId }).then(({ data }) => setList(Array.isArray(data) ? data : [])) }, [jobId])
+  useEffect(() => { if (!jobId) return; supabase.rpc('job_photos', { p_job: jobId }).then(({ data, error }) => { if (!error) setList(Array.isArray(data) ? data : []) }) }, [jobId])
   useEffect(() => { if (open == null) return; const k = (e) => { if (e.key === 'ArrowRight') setOpen((i) => Math.min(list.length - 1, i + 1)); if (e.key === 'ArrowLeft') setOpen((i) => Math.max(0, i - 1)) }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k) }, [open, list.length])
   const ref = useDialogFocus(open != null, () => setOpen(null))
   if (!list.length) return null

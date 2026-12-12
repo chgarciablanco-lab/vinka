@@ -131,7 +131,7 @@ const DOCS = {
         'Antes, te enviará un enlace para que autorices la evaluación tú mismo/a (o dejará constancia de cómo obtuvo tu autorización por escrito). Sin autorización no se puede preparar el informe.',
         'Con tus documentos (CV, transcripción de tu entrevista, referencias y resultados de tests), un asistente de IA prepara un borrador de informe que revisa y cierra un profesional. Para esto el asistente recibe tu nombre. El informe lo ve solo la empresa que te evalúa.',
         'El test DISC se responde con un enlace propio y lo aceptas antes de empezar. Describe tu estilo de trabajo, no tu capacidad, y no decide por sí solo.',
-        'Puedes retirar tu autorización desde el mismo enlace mientras el informe no esté cerrado. Los documentos se borran a los 12 meses de cargarse; el test DISC, 12 meses después de responderlo; y el informe, 12 meses después de cerrada la evaluación (o a los 24 meses si nunca se cerró).',
+        'Puedes retirar tu autorización desde el mismo enlace mientras el informe no esté cerrado. Cada documento se borra 12 meses después de cargarlo; el test DISC, 12 meses después de responderlo (o de enviado, si no se responde); y el informe, 12 meses después de cerrada la evaluación (o a los 24 meses de creada si nunca se cerró). Los archivos se eliminan del almacenamiento al día siguiente.',
       ]],
       ['7. Asesorías', [
         'Si pides una asesoría, autorizas que el equipo de VINKA vea tu perfil laboral y te escriba por el chat de la asesoría para coordinar el servicio y su pago. Las asesorías no usan WhatsApp, llamadas ni correos: todo ocurre dentro de VINKA.',
@@ -153,10 +153,10 @@ const DOCS = {
       ]],
       ['10. Cuánto tiempo los guardamos', [
         'Cuenta, perfil, video, CV, intereses, matches y mensajes: mientras tengas tu cuenta. Al eliminarla los borramos.',
-        'Notas, evaluaciones y etiquetas de las empresas: 12 meses después de cerrado el proceso, o 24 meses sin movimiento si el proceso nunca se cerró. Puntajes y resúmenes de IA: 12 meses.',
-        'Postulantes sin cuenta y sus correos: 12 meses. Vacantes vistas y registro de uso de IA: 24 meses. Historial de etapas y registros de auditoría: 36 meses. Registros de errores: 90 días.',
+        'Notas y evaluaciones de las empresas: 12 meses después de cerrado el proceso o la vacante, o 24 meses sin movimiento si el proceso nunca se cerró. Puntajes y resúmenes de IA: 12 meses desde que se generan.',
+        'Postulantes sin cuenta y sus correos: 12 meses. Etiquetas que pone una empresa, vacantes vistas y registro de uso de IA: 24 meses. Historial de etapas y registros de auditoría: 36 meses. Registros de errores: 90 días.',
         'Evaluaciones psicolaborales y DISC: los plazos de la sección 6.',
-        'Solicitudes sobre tus datos: 36 meses después de respondidas, para acreditar que cumplimos.',
+        'Solicitudes sobre tus datos, su respuesta y la constancia de cómo te la comunicamos: 36 meses después de respondidas, para acreditar que cumplimos.',
         'Podemos conservar por más tiempo lo que la ley nos obligue a guardar (por ejemplo, registros de pagos), solo para ese fin.',
       ]],
       ['11. Seguridad', [

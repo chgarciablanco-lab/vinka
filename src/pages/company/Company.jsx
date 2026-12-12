@@ -25,6 +25,7 @@ import { CompanyPhotosEditor } from '../../components/CompanyPhotos'
 import { BillingBanner } from '../../components/BillingBanner'
 import { MeAvatar, VacTabs } from '../advisor/Hub'
 import { TodoBlock } from '../../components/TodoBlock'
+import { LoadError } from '../../components/LoadError'
 
 const STATUS = {
   draft: ['BORRADOR', 'bg-[#F1EDF0] text-[#3D2F4A]'], pending: ['ESPERA VERIFICACIÓN', 'bg-naranja-palido text-naranja-texto'],
@@ -65,6 +66,9 @@ export function CompanyPanel() {
   const share = async (url) => setToast((await copyText(url)) ? 'Enlace copiado' : url)
   const approve = async (j) => { const { error } = await supabase.rpc('approve_job', { p_job: j.id }); setToast(error ? errMsg(error) : `«${j.title}» publicada`); setReload((n) => n + 1) }
   const [stats, setStats] = useState({})
+  const [statsOk, setStatsOk] = useState(false)
+  const [statsErr, setStatsErr] = useState(false)
+  const [jobsErr, setJobsErr] = useState(false)
   // Listado de vacantes: búsqueda, filtro por estado y orden (las activas primero)
   const [jq, setJq] = useState('')
   const [jstPick, setJst] = useState(null) // null: se elige el primer grupo con vacantes
@@ -74,12 +78,17 @@ export function CompanyPanel() {
   const [promos, setPromos] = useState({})
   useEffect(() => {
     if (!company) return
-    supabase.from('jobs').select('*').eq('company_id', company.id).order('created_at', { ascending: false }).then(({ data }) => setJobs(data || []))
-    supabase.from('external_applicants').select('job_id').eq('company_id', company.id).then(({ data }) => { const c = {}; (data || []).forEach((r) => { c[r.job_id] = (c[r.job_id] || 0) + 1 }); setExt(c) })
-    supabase.rpc('company_stats', { p_company: company.id }).then(({ data }) => setStats(Object.fromEntries((data || []).map((s) => [s.job_id, s]))))
-    supabase.rpc('company_plan', { p_company: company.id }).then(({ data }) => setPlanInfo(data || null))
+    // Un error de carga no se muestra como «crea tu primera vacante» ni como contadores en cero: se conserva lo último válido
+    supabase.from('jobs').select('*').eq('company_id', company.id).order('created_at', { ascending: false })
+      .then(({ data, error }) => { if (error) throw error; setJobs(data || []); setJobsErr(false) }).catch(() => setJobsErr(true))
+    supabase.from('external_applicants').select('job_id').eq('company_id', company.id)
+      .then(({ data, error }) => { if (error) throw error; const c = {}; (data || []).forEach((r) => { c[r.job_id] = (c[r.job_id] || 0) + 1 }); setExt(c); setStatsErr((e) => e && e !== 'ext' ? e : false) }).catch(() => setStatsErr('ext'))
+    supabase.rpc('company_stats', { p_company: company.id })
+      .then(({ data, error }) => { if (error) throw error; setStats(Object.fromEntries((data || []).map((s) => [s.job_id, s]))); setStatsOk(true) }).catch(() => setStatsErr('stats'))
+    supabase.rpc('company_plan', { p_company: company.id }).then(({ data, error }) => { if (!error) setPlanInfo(data || null) })
     supabase.from('promotions').select('job_id, status, ends_at, renews_id').eq('company_id', company.id).in('status', ['solicitada', 'activa', 'pausada'])
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) return
         const m = Object.fromEntries((data || []).filter((p) => !p.renews_id).map((p) => [p.job_id, p]))
         ;(data || []).filter((p) => p.renews_id && m[p.job_id]).forEach((p) => { m[p.job_id] = { ...m[p.job_id], renewal: true } })
         setPromos(m)
@@ -124,7 +133,7 @@ export function CompanyPanel() {
         <VerificationBanner company={company} />
         <CompanyContext />
         <div className="grid grid-cols-3 gap-2">
-          {[[jobs ? (inGroup ? pubN : `${pubN}${lim ? ` de ${lim}` : ''}`) : '—', 'Publicadas ahora', inGroup ? `Publicadas en esta empresa. El plan permite ${lim ?? 'sin límite de'} entre la matriz y sus clientes (hoy ${groupN})` : 'Vacantes publicadas en este momento y el máximo de tu plan'], [verified ? tot.i : '—', 'Interesados', 'Personas que mostraron interés desde la app, desde que publicaste cada vacante. No incluye postulaciones externas ni importadas'], [verified ? tot.m : '—', 'Matches', 'Interés mutuo desde que publicaste cada vacante']].map(([v, l, t]) => (
+          {[[jobs ? (inGroup ? pubN : `${pubN}${lim ? ` de ${lim}` : ''}`) : '—', 'Publicadas ahora', inGroup ? `Publicadas en esta empresa. El plan permite ${lim ?? 'sin límite de'} entre la matriz y sus clientes (hoy ${groupN})` : 'Vacantes publicadas en este momento y el máximo de tu plan'], [verified && statsOk ? tot.i : '—', 'Interesados', 'Personas que mostraron interés desde la app, desde que publicaste cada vacante. No incluye postulaciones externas ni importadas'], [verified && statsOk ? tot.m : '—', 'Matches', 'Interés mutuo desde que publicaste cada vacante']].map(([v, l, t]) => (
             <div key={l} className="card flex flex-col gap-0.5 p-3" title={t}><span className="font-display text-[22px] font-bold">{v}</span><span className="text-xs text-tinta-3">{l}</span></div>
           ))}
         </div>
@@ -147,7 +156,8 @@ export function CompanyPanel() {
           <h2 id="vacantes" className="scroll-mt-4 text-[17px] font-semibold">Vacantes</h2>
           {canManage && <span className="flex gap-3"><Link to="/importar/vacantes" className="flex h-11 items-center text-sm font-semibold text-tinta-3">Importar</Link><Link to="/vacantes/nueva" className="flex h-11 items-center text-sm font-semibold text-rosa-texto">+ Crear vacante</Link></span>}
         </div>
-        {jobs == null ? <Spinner /> : jobs.length === 0 ? (
+        {(jobsErr || statsErr) && jobs != null && <LoadError stale what={jobsErr ? 'tus vacantes' : 'los contadores de postulaciones'} onRetry={() => setReload((n) => n + 1)} />}
+        {jobs == null ? (jobsErr ? <LoadError what="tus vacantes" onRetry={() => setReload((n) => n + 1)} /> : <Spinner />) : jobs.length === 0 ? (
           <Empty title="Crea tu primera vacante" action={<Link to="/vacantes/nueva" className="btn-sm mt-1 bg-rosa-accion text-white">Crear vacante</Link>}>
             {verified ? 'Publícala y empieza a recibir intereses.' : 'Puedes dejarla lista mientras verificamos tu empresa.'}
           </Empty>
@@ -346,7 +356,7 @@ export function JobForm() {
       setFromTitle(data.title)
     })
   }, [from])
-  const loadPublished = () => supabase.from('jobs').select('id, title, comuna, created_at').eq('company_id', company.id).eq('status', 'published').order('created_at').then(({ data }) => setFull(data || []))
+  const loadPublished = () => supabase.from('jobs').select('id, title, comuna, created_at').eq('company_id', company.id).eq('status', 'published').order('created_at').then(({ data, error }) => { if (!error) setFull(data || []) })
   const freeUp = async (job, status) => {
     setErr('')
     const { error } = await supabase.from('jobs').update({ status }).eq('id', job.id)

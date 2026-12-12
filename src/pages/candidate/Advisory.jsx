@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { LoadError } from '../../components/LoadError'
 import { Link } from 'react-router-dom'
 import { supabase, errMsg } from '../../lib/supabase'
 import { ErrorBox, Screen, Sheet, Spinner, Svg, Toast, TopBar } from '../../components/ui'
@@ -60,15 +61,19 @@ export default function Advisory() {
   const [rate, setRate] = useState(null) // solicitud que estoy valorando
   const [payFor, setPayFor] = useState(null) // solicitud que estoy pagando
   const [paid, setPaid] = useState(0)
+  const [revErr, setRevErr] = useState(false)
+  const [mineErr, setMineErr] = useState(false)
 
   const load = useCallback(async () => {
     const [a, b] = await Promise.all([
       supabase.from('career_services').select('*').eq('active', true).order('sort'),
       supabase.from('service_requests').select('*').order('created_at', { ascending: false }),
     ])
-    if (a.error) setErr(errMsg(a.error))
-    setServices(a.data || []); setMine(b.data || [])
-    supabase.rpc('my_reviews').then(({ data }) => setReviews(data || {}))
+    // Un error no deja «sin asesorías» ni ofrece valorar algo ya valorado: se conserva lo anterior y se avisa
+    if (a.error || b.error) setErr(errMsg(a.error || b.error)); else setErr('')
+    if (!a.error) setServices(a.data || [])
+    if (!b.error) { setMine(b.data || []); setMineErr(false) } else setMineErr(true)
+    supabase.rpc('my_reviews').then(({ data, error }) => { if (error) setRevErr(true); else { setReviews(data || {}); setRevErr(false) } }, () => setRevErr(true))
   }, [])
   useEffect(() => { load() }, [load])
 
@@ -116,6 +121,7 @@ export default function Advisory() {
           <p className="text-sm leading-relaxed text-tinta-2">Reclutadores con experiencia en selección te ayudan a mostrar mejor lo que sabes hacer y a encontrar ofertas que calcen contigo. Puedes elegir a tu asesor/a o dejar que VINKA elija por ti.</p>
         </div>
 
+        {mineErr && <LoadError compact={!mine.length} stale={mine.length > 0} what="tus asesorías" onRetry={load} />}
         {mine.length > 0 && (
           <div className="flex flex-col gap-2">
             <span className="text-[15px] font-semibold">Tus solicitudes</span>
@@ -138,7 +144,7 @@ export default function Advisory() {
                       <span className="flex items-center gap-2">Tu valoración: <Stars n={reviews[r.id].overall} />{reviews[r.id].status === 'oculta' && <span className="text-tinta-3">(oculta por VINKA)</span>}</span>
                       {reviews[r.id].reply && <span className="text-[12px] text-[#4A2163]"><b>Respuesta:</b> {reviews[r.id].reply}</span>}
                     </div>
-                  ) : (
+                  ) : revErr ? <span className="text-[13px] text-tinta-3">No pudimos revisar si ya valoraste esta asesoría. <button className="font-semibold underline" onClick={load}>Reintentar</button></span> : (
                     <div className="flex flex-col gap-2 rounded-xl border border-[#F3D9A4] bg-[#FFFAEE] p-3 text-sm">
                       <span><b>Próximo paso:</b> valora a tu asesor/a. Ayudas a otros postulantes a elegir.</span>
                       <button className="btn-sm h-10 self-start bg-rosa-accion px-4 text-white" onClick={() => setRate(r)}>Valorar asesoría</button>

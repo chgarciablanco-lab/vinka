@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { loadInto } from '../lib/useLoad'
+import { LoadError } from '../components/LoadError'
 import { FirstStepsControls } from '../components/FirstSteps'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
@@ -18,7 +20,8 @@ export default function Help() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
-  const load = useCallback(() => { if (session) supabase.from('feedback').select('id, kind, summary, status, admin_note, created_at').order('created_at', { ascending: false }).limit(20).then(({ data }) => setMine(data || [])) }, [session])
+  const [loadErr, setLoadErr] = useState(false)
+  const load = useCallback(() => { if (session) loadInto(supabase.from('feedback').select('id, kind, summary, status, admin_note, created_at').order('created_at', { ascending: false }).limit(20), (d) => setMine(d || []), setLoadErr) }, [session])
   useEffect(() => { load() }, [load])
   const send = async (e) => {
     e.preventDefault(); setErr(''); setBusy(true)
@@ -59,7 +62,8 @@ export default function Help() {
               </form>
               <section className="card flex flex-col gap-2 p-4">
                 <span className="text-[15px] font-semibold">Mis reportes</span>
-                {mine == null ? <span className="text-sm text-tinta-3">Cargando…</span> : mine.length === 0 ? <span className="text-sm text-tinta-3">Aún no envías reportes.</span> : mine.map((r) => (
+                {loadErr && <LoadError compact={mine == null} stale={mine != null} what="tus reportes" onRetry={load} />}
+                {mine == null ? (loadErr ? null : <span className="text-sm text-tinta-3">Cargando…</span>) : mine.length === 0 ? <span className="text-sm text-tinta-3">Aún no envías reportes.</span> : mine.map((r) => (
                   <div key={r.id} className="flex flex-col gap-0.5 border-b border-[#F1E7ED] pb-2 text-sm last:border-0">
                     <div className="flex items-start justify-between gap-2"><span><b>{KIND[r.kind]}:</b> {r.summary}</span><span className={`pill shrink-0 ${ST[r.status][1]}`}>{ST[r.status][0]}</span></div>
                     <span className="text-xs text-tinta-suave">{new Date(r.created_at).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })}{r.admin_note ? ` · VINKA: ${r.admin_note}` : ''}</span>

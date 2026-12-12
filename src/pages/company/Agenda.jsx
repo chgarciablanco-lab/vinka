@@ -41,7 +41,7 @@ export default function Agenda() {
     setRows(data || [])
   }, [company])
   useEffect(() => { load() }, [load])
-  useEffect(() => { supabase.from('jobs').select('id,title').eq('company_id', company.id).eq('status', 'published').then(({ data }) => setJobs(data || [])) }, [company])
+  useEffect(() => { supabase.from('jobs').select('id,title').eq('company_id', company.id).eq('status', 'published').then(({ data, error }) => { if (!error) setJobs(data || []) }) }, [company])
   useEffect(() => {
     const ch = supabase.channel('agenda').on('postgres_changes', { event: '*', schema: 'public', table: 'interviews' }, () => load()).subscribe()
     return () => { supabase.removeChannel(ch) }

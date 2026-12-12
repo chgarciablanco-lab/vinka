@@ -34,7 +34,7 @@ export default function Clients() {
 
   const load = useCallback(() => {
     if (!isMatrix) return setList([])
-    supabase.rpc('consultancy_clients', { p_parent: company.id }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) })
+    supabase.rpc('consultancy_clients', { p_parent: company.id }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList((x) => x ?? null); return } setList(data || []) })
   }, [company?.id, isMatrix])
   useEffect(() => { load() }, [load])
 

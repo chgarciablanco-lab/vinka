@@ -54,10 +54,10 @@ export default function Welcome() {
   const [promo, setPromo] = useState([])
   const [featuredJobs, setFeaturedJobs] = useState([])
   useEffect(() => {
-    supabase.from('promo_products').select('id, target, days, price_clp, price_mode').eq('active', true).order('sort').then(({ data }) => setPromo(data || []))
+    supabase.from('promo_products').select('id, target, days, price_clp, price_mode').eq('active', true).order('sort').then(({ data, error }) => { if (!error) setPromo(data || []) })
     supabase.rpc('public_featured_jobs', { p_limit: 6 }).then(({ data }) => { setFeaturedJobs(data || []); trackPromo((data || []).map((j) => j.promotion_id)) })
-    supabase.from('career_services').select('id, name, summary, includes, price_clp, delivery').eq('active', true).order('sort').then(({ data }) => setServices(data || []))
-    supabase.from('plans').select('*').order('sort').then(({ data }) => setPlans(data || []))
+    supabase.from('career_services').select('id, name, summary, includes, price_clp, delivery').eq('active', true).order('sort').then(({ data, error }) => { if (!error) setServices(data || []) })
+    supabase.from('plans').select('*').order('sort').then(({ data, error }) => { if (!error) setPlans(data || []) })
   }, [])
   const go = (to, next) => { if (next) setNext(next); nav(to) }
 

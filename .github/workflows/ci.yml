@@ -57,11 +57,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: npm install --no-save playwright@1.63.0 axe-core@4.14.1 && npx playwright install --with-deps chromium
       - name: Servir la app compilada
         run: |
           npx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://localhost:4173 > /dev/null && exit 0; sleep 1; done
           cat /tmp/preview.log; exit 1
       # Regresiones transversales (fallas de carga, enlaces, correo, reportes, fechas) y las de cada flujo crítico
-      - run: node tests/ui/run.cjs auditoria_1112 auditoria_1012 proceso_sin_cuenta oferta_sin_cuenta entrevista_sin_cuenta ficha_pestanas ley_21719 informes_ia
+      - run: node tests/ui/run.cjs auditoria_1112 auditoria_1012 proceso_sin_cuenta oferta_sin_cuenta entrevista_sin_cuenta ficha_pestanas ley_21719 informes_ia cierre_1212

@@ -84,7 +84,7 @@ export default function TestDisc() {
       {t.status === 'en_curso' && <p className="text-[13px] text-tinta-3">Ya habías comenzado: continuarás donde quedaste.</p>}
       <label className="flex items-start gap-2.5 text-[14px] leading-snug">
         <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#E8457A]" checked={agree} onChange={(e) => setAgree(e.target.checked)} />
-        <span>Acepto responder el test y que {t.company} use el resultado en este proceso de selección. Los datos se guardan hasta 12 meses.</span>
+        <span>Acepto responder el test y que {t.company} use el resultado en este proceso de selección. Tus respuestas y el resultado se borran 12 meses después de responder.</span>
       </label>
       <ErrorBox>{err}</ErrorBox>
       <button className="btn mt-auto" disabled={!agree || busy} onClick={start}>{busy ? 'Abriendo…' : t.status === 'en_curso' ? 'Continuar' : 'Comenzar'}</button>

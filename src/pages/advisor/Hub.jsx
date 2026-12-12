@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { LoadError } from '../../components/LoadError'
+import { loadInto } from '../../lib/useLoad'
 import { FirstSteps } from '../../components/FirstSteps'
 import { Link, NavLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { supabase, errMsg } from '../../lib/supabase'
@@ -78,6 +80,7 @@ export function AdvisorInicio() {
   const { search } = useLocation()
   const [cases, setCases] = useState(null)
   const [collabs, setCollabs] = useState([])
+  const [collabErr, setCollabErr] = useState(false)
   const [inbox, setInbox] = useState({ tasks: [], suggestions: [] })
   const caso = new URLSearchParams(search).get('caso')
   const [failed, setFailed] = useState(false)
@@ -89,7 +92,7 @@ export function AdvisorInicio() {
   useEffect(() => {
     if (caso) return
     loadCases()
-    supabase.rpc('my_collaborations').then(({ data }) => setCollabs((data || []).filter((c) => !c.closed)))
+    loadInto(supabase.rpc('my_collaborations'), (d) => setCollabs((d || []).filter((c) => !c.closed)), setCollabErr)
     supabase.rpc('collab_inbox').then(({ data, error }) => { if (!error && data) setInbox(data) })
   }, [caso, loadCases])
   // Avisos antiguos de asesorías apuntan a «/?caso=…»
@@ -156,6 +159,7 @@ export function AdvisorInicio() {
               ))}
             </div>
           )}
+          {collabErr && <LoadError compact what="los procesos en que colaboras" onRetry={() => loadInto(supabase.rpc('my_collaborations'), (d) => setCollabs((d || []).filter((c) => !c.closed)), setCollabErr)} />}
           {collabs.length > 0 ? (
             <div className="card flex flex-col gap-1 p-2">
               {collabs.map((c) => (
@@ -217,34 +221,41 @@ export function ChatsHub({ items, candidates }) {
   const { search } = useLocation()
   const ver = new URLSearchParams(search).get('ver') || (company ? 'candidatos' : 'asesorias')
   const [cases, setCases] = useState(null)
+  const [casesErr, setCasesErr] = useState(false)
+  const [threadsErr, setThreadsErr] = useState(false)
+  const [tries, setTries] = useState(0)
   const [threads, setThreads] = useState(null)
   const adv = useAdvisorUnread()
   const Badge = ({ n }) => (n > 0 ? <span className="flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-full bg-rosa-accion px-1.5 text-[12px] font-bold text-white" aria-label={`${n} sin leer`}>{n}</span> : null)
   useEffect(() => {
-    if (ver === 'asesorias') supabase.rpc('advisor_requests').then(({ data }) => setCases(data || []))
+    if (ver === 'asesorias') loadInto(supabase.rpc('advisor_requests'), (d) => setCases(d || []), setCasesErr)
     if (ver === 'asesores') {
       (async () => {
         const list = []
-        const { data: mine } = await supabase.rpc('my_collaborations')
+        const { data: mine, error: e1 } = await supabase.rpc('my_collaborations')
+        if (e1) throw e1
         const { data: { user } } = await supabase.auth.getUser()
         for (const c of mine || []) list.push({ key: 'i' + c.job_id, ck: `${c.job_id}:${user?.id}`, title: c.title, who: c.owner, to: `/vacantes/${c.job_id}/proceso?chat=me`, sub: 'Te invitó a su proceso' })
         const ids = (companies || []).map((c) => c.id)
         if (ids.length) {
-          const { data: jobs } = await supabase.from('jobs').select('id, title').in('company_id', ids).neq('status', 'closed')
+          const { data: jobs, error: e2 } = await supabase.from('jobs').select('id, title').in('company_id', ids).neq('status', 'closed')
+          if (e2) throw e2
           const infos = await Promise.all((jobs || []).map((j) => supabase.rpc('job_collab_info', { p_job: j.id }).then(({ data }) => ({ j, data }))))
           for (const { j, data } of infos) for (const c of data?.collaborators || []) list.push({ key: j.id + c.user_id, ck: `${j.id}:${c.user_id}`, title: j.title, who: c.name, to: `/vacantes/${j.id}/proceso?chat=${c.user_id}`, sub: 'Invitado/a a tu proceso', at: c.last_at })
         }
-        setThreads(list)
-      })()
+        setThreads(list); setThreadsErr(false)
+      })().catch(() => setThreadsErr(true))
     }
-  }, [ver, companies])
+  }, [ver, companies, tries])
   if (ver === 'candidatos' && candidates) return candidates
   return (
     <Screen className="bg-[#FAF7F9]" wide>
       <div className="safe-t flex items-center justify-between gap-3 px-5 pb-3 lg:px-8 lg:pt-6"><h1 className="text-[22px] font-bold">Chats</h1><TopIcons /></div>
       <ChatFilter />
       <div className="mx-auto flex w-full max-w-2xl flex-col gap-2 px-5 pb-28 lg:px-8">
-        {ver === 'asesorias' && (cases == null ? <Spinner /> : cases.length === 0 ? <p className="text-sm text-tinta-3">No tienes asesorías asignadas.</p> : cases.map((r) => (
+        {ver === 'asesorias' && casesErr && <LoadError compact={cases == null} stale={cases != null} what="tus asesorías" onRetry={() => setTries((n) => n + 1)} />}
+        {ver === 'asesores' && threadsErr && <LoadError compact={threads == null} stale={threads != null} what="tus conversaciones con asesores" onRetry={() => setTries((n) => n + 1)} />}
+        {ver === 'asesorias' && (cases == null ? (casesErr ? null : <Spinner />) : cases.length === 0 ? <p className="text-sm text-tinta-3">No tienes asesorías asignadas.</p> : cases.map((r) => (
           <Link key={r.id} to={`/asesorias?caso=${r.id}`} className="card flex items-center gap-3 p-3">
             <Avatar text={initials(r.name)} color={colorFor(r.name || '')} size={42} round />
             <span className="flex min-w-0 flex-1 flex-col"><b className="truncate text-[15px]">{r.name}</b><span className="truncate text-[13px] text-tinta-3">{r.service} · {pl(r.messages)}</span></span>
@@ -252,7 +263,7 @@ export function ChatsHub({ items, candidates }) {
             <Svg name="chevron" size={18} className="text-tinta-suave" />
           </Link>
         )))}
-        {ver === 'asesores' && (threads == null ? <Spinner /> : threads.length === 0 ? (
+        {ver === 'asesores' && (threads == null ? (threadsErr ? null : <Spinner />) : threads.length === 0 ? (
           <p className="text-sm leading-snug text-tinta-3">Aquí verás tus conversaciones con asesores invitados a un proceso (tuyo o de otro asesor). Para invitar a alguien, liga tu publicación de la Comunidad a una vacante y toca «Invitar al proceso» en su comentario.</p>
         ) : threads.map((t) => (
           <Link key={t.key} to={t.to} className="card flex items-center gap-3 p-3">

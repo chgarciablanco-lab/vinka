@@ -19,7 +19,7 @@ export function useTemplates() {
   const [list, setList] = useState(null)
   const load = useCallback(() => {
     if (!company) return
-    supabase.from('message_templates').select('*').eq('company_id', company.id).order('created_at').then(({ data }) => setList(data || []))
+    supabase.from('message_templates').select('*').eq('company_id', company.id).order('created_at').then(({ data, error }) => { if (!error) setList(data || []) })
   }, [company])
   useEffect(() => { load() }, [load])
   return { templates: list?.length ? list : PLANTILLAS_BASE, custom: list || [], reload: load, loading: list == null }

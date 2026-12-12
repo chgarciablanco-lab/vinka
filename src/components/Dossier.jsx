@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LoadError } from './LoadError'
+import { loadInto } from '../lib/useLoad'
 import { supabase, errMsg } from '../lib/supabase'
 import { CV_ACCEPT, fmtDate, fmtDateTime, uploadCv, useSignedUrls } from '../lib/files'
 import { FileLink } from './FileLink'
@@ -31,7 +33,7 @@ export function CvTab({ requestId, canUpload, asCandidate = false }) {
   const [err, setErr] = useState('')
   const input = useRef()
   const urls = useSignedUrls('cvs', (d?.files || []).map((f) => f.file_path))
-  const load = useCallback(() => { supabase.rpc('request_cvs', { p_request: requestId }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) }) }, [requestId])
+  const load = useCallback(() => { supabase.rpc('request_cvs', { p_request: requestId }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) }) }, [requestId])
   useEffect(() => { load() }, [load])
   const onFile = async (e) => {
     const f = e.target.files?.[0]; e.target.value = ''
@@ -75,7 +77,8 @@ export function PicksTab({ requestId, canEdit, asCandidate = false }) {
   const [res, setRes] = useState(null)
   const [ext, setExt] = useState(null)
   const [err, setErr] = useState('')
-  const load = useCallback(() => { supabase.from('service_job_picks').select('*').eq('request_id', requestId).order('created_at', { ascending: false }).then(({ data }) => setPicks(data || [])) }, [requestId])
+  const [loadErr, setLoadErr] = useState(false)
+  const load = useCallback(() => { loadInto(supabase.from('service_job_picks').select('*').eq('request_id', requestId).order('created_at', { ascending: false }), (d) => setPicks(d || []), setLoadErr) }, [requestId])
   useEffect(() => { load() }, [load])
   const search = async (e) => {
     e.preventDefault(); setErr('')
@@ -96,6 +99,7 @@ export function PicksTab({ requestId, canEdit, asCandidate = false }) {
   const picked = new Set((picks || []).map((p) => p.job_id).filter(Boolean))
   return (
     <div className="flex flex-col gap-3">
+      {loadErr && <LoadError compact={picks == null} stale={picks != null} what="las ofertas sugeridas" onRetry={load} />}
       {canEdit && (
         <form onSubmit={search} className="flex flex-col gap-2 rounded-xl bg-[#FAF7F9] p-3">
           <span className="text-[13px] font-semibold">Buscar vacantes en VINKA</span>
@@ -152,7 +156,8 @@ export function SessionsTab({ requestId, canEdit, asCandidate = false }) {
   const [list, setList] = useState(null)
   const [f, setF] = useState(null)
   const [err, setErr] = useState('')
-  const load = useCallback(() => { supabase.from('service_sessions').select('*').eq('request_id', requestId).order('starts_at').then(({ data }) => setList(data || [])) }, [requestId])
+  const [loadErr, setLoadErr] = useState(false)
+  const load = useCallback(() => { loadInto(supabase.from('service_sessions').select('*').eq('request_id', requestId).order('starts_at'), (d) => setList(d || []), setLoadErr) }, [requestId])
   useEffect(() => { load() }, [load])
   const save = async () => {
     setErr('')
@@ -163,6 +168,8 @@ export function SessionsTab({ requestId, canEdit, asCandidate = false }) {
   }
   const now = Date.now()
   return (
+    <>
+    {loadErr && <LoadError compact={list == null} stale={list != null} what="las sesiones" onRetry={load} />}
     <div className="flex flex-col gap-2">
       {list == null ? <Spinner /> : list.length === 0 && !f ? <p className="text-sm text-tinta-3">{asCandidate ? 'Tu asesor/a agendará las sesiones aquí.' : 'Aún no hay sesiones agendadas.'}</p> : list.map((s) => (
         <div key={s.id} className={`flex flex-col gap-1 rounded-xl border p-3 text-sm ${s.status === 'agendada' && new Date(s.starts_at) > now ? 'border-[#1F6F78] bg-[#EEF7F8]' : 'border-linea bg-white'}`}>
@@ -192,6 +199,7 @@ export function SessionsTab({ requestId, canEdit, asCandidate = false }) {
       )}
       <ErrorBox>{err}</ErrorBox>
     </div>
+    </>
   )
 }
 
@@ -200,7 +208,8 @@ export function LogTab({ requestId, canEdit, asCandidate = false }) {
   const [list, setList] = useState(null)
   const [f, setF] = useState(null)
   const [err, setErr] = useState('')
-  const load = useCallback(() => { supabase.from('service_logs').select('*').eq('request_id', requestId).order('created_at', { ascending: false }).then(({ data }) => setList(data || [])) }, [requestId])
+  const [loadErr, setLoadErr] = useState(false)
+  const load = useCallback(() => { loadInto(supabase.from('service_logs').select('*').eq('request_id', requestId).order('created_at', { ascending: false }), (d) => setList(d || []), setLoadErr) }, [requestId])
   useEffect(() => { load() }, [load])
   const save = async () => {
     setErr('')
@@ -211,6 +220,7 @@ export function LogTab({ requestId, canEdit, asCandidate = false }) {
   const total = (list || []).reduce((a, l) => a + (l.minutes || 0), 0)
   return (
     <div className="flex flex-col gap-2">
+      {loadErr && <LoadError compact={list == null} stale={list != null} what="el registro de trabajo" onRetry={load} />}
       {!asCandidate && total > 0 && <span className="text-xs text-tinta-3">Tiempo registrado: <b>{Math.floor(total / 60)} h {total % 60} min</b></span>}
       {canEdit && !f && <button className="btn-sm self-start bg-morado text-white" onClick={() => setF({ kind: 'cv', title: '', detail: '', minutes: '', visible: true })}>Registrar trabajo</button>}
       {f && (
@@ -269,7 +279,7 @@ export function NextStep({ next }) {
 /** Todos los hitos de la asesoría con su fecha comprometida */
 export function ServiceTimeline({ requestId }) {
   const [d, setD] = useState(null)
-  useEffect(() => { supabase.rpc('service_deadline', { p_id: requestId }).then(({ data }) => setD(data)) }, [requestId])
+  useEffect(() => { supabase.rpc('service_deadline', { p_id: requestId }).then(({ data, error }) => { if (!error) setD(data) }) }, [requestId])
   if (!d || !(d.milestones || []).length) return null
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-linea bg-white p-3">
@@ -291,8 +301,10 @@ export function ServiceTimeline({ requestId }) {
 export function ServiceProgress({ requestId, as, onLoad, refresh = 0 }) {
   const [items, setItems] = useState(null)
   useEffect(() => {
-    supabase.rpc('service_progress', { p_id: requestId }).then(({ data }) => { setItems(data || []); onLoad?.(data || []) })
-    const t = setInterval(() => supabase.rpc('service_progress', { p_id: requestId }).then(({ data }) => { setItems(data || []); onLoad?.(data || []) }), 20000)
+    // Un error del sondeo no borra el avance mostrado (antes lo dejaba vacío)
+    const get = () => loadInto(supabase.rpc('service_progress', { p_id: requestId }), (d) => { setItems(d || []); onLoad?.(d || []) })
+    get()
+    const t = setInterval(get, 20000)
     return () => clearInterval(t)
   }, [requestId, refresh]) // eslint-disable-line
   if (!items || items.length === 0) return null

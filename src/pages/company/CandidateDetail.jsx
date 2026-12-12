@@ -366,7 +366,7 @@ const OFFER_ST = { por_aprobar: ['Por aprobar', 'bg-[#F7F0FB] text-[#6B2E8F]'], 
 export function OfferSummary({ o, name, onWithdraw, onApprove, onHire }) {
   const [hist, setHist] = useState(null)
   const [open, setOpen] = useState(false)
-  useEffect(() => { supabase.rpc('offer_history', { p_match: o.match_id }).then(({ data }) => setHist(data || [])) }, [o.match_id, o.id, o.status])
+  useEffect(() => { supabase.rpc('offer_history', { p_match: o.match_id }).then(({ data, error }) => { if (!error) setHist(data || []) }) }, [o.match_id, o.id, o.status])
   const older = (hist || []).filter((x) => x.id !== o.id)
   return (
     <div className="card flex flex-col gap-2 p-4">
@@ -428,7 +428,7 @@ export default function CandidateDetail({ panel }) {
     setD(data)
   }, [ext, eid, jobId, cid])
   useEffect(() => { load() }, [load])
-  useEffect(() => { supabase.from('jobs').select('*').eq('id', jobId).single().then(({ data }) => setJob(data)) }, [jobId])
+  useEffect(() => { supabase.from('jobs').select('*').eq('id', jobId).single().then(({ data, error }) => { if (!error) setJob(data) }) }, [jobId])
   useEffect(() => { if (new URLSearchParams(window.location.search).get('oferta') === 'editar' && d?.offer && d?.match) { setEditOffer(true); setOfferOpen(true); window.history.replaceState(null, '', window.location.pathname) } }, [d])
 
   const pres = usePresence({ users: ext ? [] : [cid] })

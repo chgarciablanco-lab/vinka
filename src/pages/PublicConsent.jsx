@@ -71,7 +71,7 @@ export default function PublicConsent() {
         <li>Usará tu CV, la grabación o transcripción de tu entrevista, tus referencias laborales y los tests que respondas.</li>
         <li>Un asistente de inteligencia artificial (Anthropic, en Estados Unidos) prepara un borrador de informe y un profesional lo revisa y lo cierra. El asistente recibe tu nombre.</li>
         <li>El informe lo ve solo {d.company}{d.client ? ` y su cliente ${d.client}` : ''}. La decisión de contratar la toma una persona.</li>
-        <li>Los documentos se borran a los 12 meses, y el informe 12 meses después de terminada la evaluación.</li>
+        <li>Cada documento se borra 12 meses después de cargarlo, y el informe 12 meses después de cerrada la evaluación (o a los 24 meses si nunca se cerró).</li>
         <li>Puedes retirar tu autorización desde este mismo enlace mientras el informe no esté cerrado, y pedir ver, corregir o borrar tus datos a {d.company}.</li>
       </ul>
       <label className="flex items-start gap-2.5 text-[14px] leading-snug">

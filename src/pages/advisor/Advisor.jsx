@@ -58,8 +58,10 @@ export function ForcePassword() {
     setBusy(true)
     const { error } = await supabase.auth.updateUser({ password: pw })
     if (error) { setBusy(false); return setErr(errMsg(error)) }
-    await supabase.rpc('password_changed')
-    setBusy(false); refresh()
+    const { error: e2 } = await supabase.rpc('password_changed')
+    setBusy(false)
+    if (e2) return setErr('Tu contraseña nueva quedó guardada, pero no pudimos registrarlo. Toca de nuevo «Guardar» con la misma contraseña.')
+    refresh()
   }
   return (
     <form onSubmit={save} className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 bg-rosa-fondo px-6 pb-10 pt-12">
@@ -107,7 +109,7 @@ export function AdvisorTeam({ filter = null }) {
 function DeliverButton({ r, note, setNote, onDeliver, refresh = 0 }) {
   const [items, setItems] = useState(null)
   useEffect(() => {
-    const get = () => supabase.rpc('service_progress', { p_id: r.id }).then(({ data }) => setItems(data || []))
+    const get = () => supabase.rpc('service_progress', { p_id: r.id }).then(({ data, error }) => { if (!error) setItems(data || []) })
     get(); const t = setInterval(get, 20000); return () => clearInterval(t)
   }, [r.id, refresh])
   const missing = (items || []).filter((x) => !x.ok)
@@ -149,7 +151,7 @@ export default function AdvisorHome() {
   const [fsvc, setFsvc] = useState('')
   const [limit, setLimit] = useState(20)
   const load = useCallback(() => {
-    supabase.rpc('advisor_requests').then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) })
+    supabase.rpc('advisor_requests').then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList((x) => x ?? null); return } setList(data || []) })
   }, [])
   useEffect(() => { load() }, [load])
   const deliver = async (r) => {

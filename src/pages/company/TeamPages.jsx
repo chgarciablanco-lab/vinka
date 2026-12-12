@@ -19,7 +19,7 @@ export function Templates() {
   const [toast, setToast] = useState('')
   const canManage = ['owner', 'admin', 'recruiter'].includes(company?.member_role)
   const load = useCallback(() => {
-    supabase.from('message_templates').select('*').eq('company_id', company.id).order('created_at').then(({ data }) => setList(data || []))
+    supabase.from('message_templates').select('*').eq('company_id', company.id).order('created_at').then(({ data, error }) => { if (!error) setList(data || []) })
   }, [company])
   useEffect(() => { load() }, [load])
   const save = async () => {
@@ -30,7 +30,7 @@ export function Templates() {
     if (error) return setErr(errMsg(error))
     setEdit(null); setToast('Plantilla guardada'); load()
   }
-  const del = async () => { await supabase.from('message_templates').delete().eq('id', edit.id); setEdit(null); setToast('Plantilla eliminada'); load() }
+  const del = async () => { const { error } = await supabase.from('message_templates').delete().eq('id', edit.id); if (error) return setToast(`No se pudo eliminar: ${errMsg(error)}`); setEdit(null); setToast('Plantilla eliminada'); load() }
   const shown = list?.length ? list : PLANTILLAS_BASE
   return (
     <Screen>

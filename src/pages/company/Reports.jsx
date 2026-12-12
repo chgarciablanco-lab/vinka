@@ -59,7 +59,8 @@ export default function Reports() {
     setR(null); setFail(false)
     // Falla del servidor ≠ «cargando»: se muestra el error con «Reintentar»
     supabase.rpc('company_report', { p_company: company.id, p_days: days || null }).then(({ data, error }) => { if (error) setFail(true); else setR(data) }, () => setFail(true))
-    supabase.rpc('stage_times', { p_company: company.id, p_days: days || 3650 }).then(({ data }) => setTimes(data || []))
+    // Los tiempos por etapa también: si fallan, el reporte no se muestra con tiempos vacíos (ni se exporta incompleto)
+    supabase.rpc('stage_times', { p_company: company.id, p_days: days || 3650 }).then(({ data, error }) => { if (error) setFail(true); else setTimes(data || []) }, () => setFail(true))
   }, [company, days, tries])
 
   const jobs = r?.jobs || []

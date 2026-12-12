@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LoadError } from './LoadError'
 import { supabase, errMsg } from '../lib/supabase'
 import { ErrorBox, Sheet } from './ui'
 
@@ -156,11 +157,17 @@ export function Checkout({ kind, refId, plan = null, months = 1, onClose, onDone
 /** Pagos con tarjeta (comprobantes). company: id de la empresa, o null para los del postulante. */
 export function Receipts({ company = null, reloadKey }) {
   const [list, setList] = useState(null)
-  useEffect(() => { supabase.rpc('my_payment_receipts', { p_company: company }).then(({ data }) => setList(Array.isArray(data) ? data : [])) }, [company, reloadKey])
+  const [err, setErr] = useState(false)
+  const [tries, setTries] = useState(0)
+  // Si falla la carga se avisa (antes simplemente no aparecía la sección, como si no hubiera pagos)
+  useEffect(() => { supabase.rpc('my_payment_receipts', { p_company: company })
+    .then(({ data, error }) => { if (error) throw error; setList(Array.isArray(data) ? data : []); setErr(false) }).catch(() => setErr(true)) }, [company, reloadKey, tries])
+  if (err && !list) return <LoadError compact what="tus pagos con tarjeta" onRetry={() => setTries((n) => n + 1)} />
   if (!list || list.length === 0) return null
   return (
     <div className="card flex flex-col gap-2 p-4 text-sm">
       <span className="text-[15px] font-semibold">Pagos con tarjeta</span>
+      {err && <LoadError stale what="tus pagos" onRetry={() => setTries((n) => n + 1)} />}
       {list.map((x) => (
         <div key={x.order} className="flex items-start justify-between gap-2 border-b border-[#F1E7ED] pb-2 last:border-0">
           <span className="flex flex-col"><b>{x.title}</b><span className="text-[12px] text-tinta-3">{new Date(x.paid_at).toLocaleDateString('es-CL')} · {x.brand} •••• {x.last4} · orden {x.order}{x.status === 'rechazado' ? ` · ${x.reason}` : ''}</span></span>

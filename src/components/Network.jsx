@@ -316,7 +316,7 @@ export function NetworkControls({ jobId, onChange }) {
   const [reqs, reqErr, loadReqs] = useRpc('collab_requests_for_job', { p_job: jobId })
   const [busy, setBusy] = useState('')
   const [err, setErr] = useState('')
-  const loadJob = useCallback(() => supabase.from('jobs').select('network_open,status').eq('id', jobId).maybeSingle().then(({ data }) => setJob(data)), [jobId])
+  const loadJob = useCallback(() => supabase.from('jobs').select('network_open,status').eq('id', jobId).maybeSingle().then(({ data, error }) => { if (!error) setJob(data) }), [jobId])
   useEffect(() => { loadJob() }, [loadJob])
   if (!job || reqErr) return null // solo quien gestiona la vacante
   const toggle = async () => {
@@ -439,7 +439,7 @@ export function AdminAutoVerified() {
 /** Registro de empresa desde el enlace de un asesor: muestra quién invitó y precarga RUT, razón social y correo */
 export function useCaptureInvite(token) {
   const [d, setD] = useState(null)
-  useEffect(() => { if (token) supabase.rpc('get_capture_invite', { p_token: token }).then(({ data }) => setD(data || null)) }, [token])
+  useEffect(() => { if (token) supabase.rpc('get_capture_invite', { p_token: token }).then(({ data, error }) => { if (!error) setD(data || null) }) }, [token])
   return d
 }
 export function CaptureInviteNote({ invite }) {

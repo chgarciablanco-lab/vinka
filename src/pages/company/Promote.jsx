@@ -34,7 +34,7 @@ export default function Promote() {
   const [payId, setPayId] = useState(null) // destacado que se está pagando
 
   const load = useCallback(() => {
-    supabase.rpc('job_promotions', { p_job: id }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) })
+    supabase.rpc('job_promotions', { p_job: id }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) })
   }, [id])
   useEffect(() => { load() }, [load])
 
