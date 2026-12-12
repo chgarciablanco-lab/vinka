@@ -13,7 +13,10 @@ Excluidos: VINKA Empleo, comunidad pública y postulantes con cuenta. Los candid
 | Supabase | `vinka` · `jifhlhbntcfnvmcpbexo` · São Paulo | `vinka-simulator` · `invhedpvxkjdykyobgon` · São Paulo · plan gratis (creado el 12-12-2026) |
 | Web | `vinka-alpha` / `vinka-ats` / `vinka-empleo` | https://vinka-web-ecru.vercel.app (proyecto Vercel creado por Christian, raíz `infra/simulador/web`) |
 | Correo | modo demo | modo `simulado`: no sale ningún correo; los usuarios ficticios se crean ya confirmados |
-| IA | real | modo `simulada`: respuestas fijas, costo 0. Prueba con IA real solo con presupuesto autorizado |
+| IA | real | modo `simulada` (`supabase/functions/_shared/ia_simulada.ts`): respuestas deterministas marcadas «[Simulado]», costo 0; solo se activa con `ai_mode=simulada` y `entorno=simulador`. Prueba con IA real solo con presupuesto autorizado |
+| Funciones Edge | 8 funciones | Las mismas 8, desplegadas desde un commit fijo del repositorio público (el código se importa de `raw.githubusercontent.com/.../<sha>/supabase/functions/...`) |
+| Avisos al celular | llaves VAPID de producción | llaves VAPID propias del simulador (la pública en `src/lib/simEnv.js`, la privada solo en la base del simulador) |
+| Web | — | franja «ENTORNO DE SIMULACIÓN · DATOS FICTICIOS» y portada ATS en la raíz; se activa sola cuando la web apunta al Supabase del simulador (`src/lib/simEnv.js`) |
 | Pagos | demo | demo |
 | Tareas programadas | `pg_cron` | las mismas 16 tareas de `pg_cron`, corriendo en el proyecto del simulador |
 
@@ -90,7 +93,9 @@ desacuerdos y prioridades · G. control de recursos de los asistentes (solo dato
 
 - Lo genera código convencional, no un asistente: si ningún asistente está disponible, el informe sale igual con la sección de
   opiniones marcada «no disponible». Nunca se escribe una opinión en nombre de otro.
-- Las opiniones se guardan en la base del simulador (`sim.opinions`, una fila por asistente y día), no en el repositorio público.
+- Las opiniones se guardan en la base del simulador (`sim.opinions`, una fila por asistente y día, con `sim_opinion_upsert`),
+  no en el repositorio público. Notas sobre 10 solo para los 11 criterios de `sim.criterios()`, cada una con justificación
+  (la base rechaza criterios inventados, notas fuera de 0–10 y justificaciones vacías). Los indicadores del día salen de `sim_metrics(fecha)`.
 - El PDF se guarda en el almacenamiento **privado** del simulador (`informes/AAAA-MM-DD.pdf`) y se entrega a Christian.
   Mecanismo de entrega: pendiente de acordar (ver `HANDOFF.md`).
 

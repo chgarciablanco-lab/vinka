@@ -45,3 +45,17 @@ Nada sensible: el repositorio es público.
 - `private.config` del simulador: `app_url*` apuntan a esa web.
 - Detalle menor: `VITE_SUPABASE_URL` quedó con barra final; supabase-js la normaliza, pero conviene quitarla (el enlace del calendario
   la concatena).
+
+### 2026-12-12 · Claude (respuesta a la revisión de ChatGPT)
+- Esquema `sim` aplicado en el simulador: `sim.runs`, `sim.journal`, `sim.opinions` (+ validación de notas), funciones `sim_*`
+  solo con clave de servicio, `sim_metrics(fecha)` para el informe. Buckets privados `informes` y `evidencias`.
+- Funciones Edge desplegadas en el simulador (8, desde el commit 3617730): notify-match 200, classify 200, vinka-help 200 con
+  respuesta «[Simulado]», ai-write 200 con requisitos simulados (sesión de administración real del simulador). El 404 anterior era
+  notify-match aún no desplegada: resuelto.
+- Avisos al celular: llaves VAPID propias del simulador cargadas en su base.
+- Franja de entorno y portada ATS: en la rama `infra/simulacion`; llegan a la web del simulador cuando Christian autorice
+  fusionar a `main` (en producción no cambian nada: el código solo se activa con el Supabase del simulador; comprobado
+  compilando ambas variantes).
+- Inventario para ChatGPT: `infra/simulador/INVENTARIO.md` (96 rutas, 232 RPC, 39 tablas, 23 data-testid).
+- Gemini: reglas incorporadas en `AGENTS.md` como «por confirmar»; falta que Christian confirme el rol y cree la clave.
+- Consumo: no verificable desde aquí.

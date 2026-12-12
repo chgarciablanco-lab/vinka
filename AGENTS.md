@@ -1,6 +1,6 @@
 # AGENTS.md — Reglas de colaboración en VINKA
 
-Este archivo rige el trabajo de los asistentes de IA (ChatGPT y Claude) y de cualquier automatización en este repositorio.
+Este archivo rige el trabajo de los asistentes de IA (ChatGPT, Claude y Gemini) y de cualquier automatización en este repositorio.
 Lo lee ChatGPT/Codex directamente; Claude lo lee a través de `CLAUDE.md`. **Christian dirige el proyecto y es el único que
 autoriza cambios en producción y fusiones (merge) a `main`.**
 
@@ -30,6 +30,12 @@ autoriza cambios en producción y fusiones (merge) a `main`.**
 | Entorno `vinka-simulator`, configuración, tareas programadas | — | Responsable |
 | Evaluación técnica diaria, rendimiento y arquitectura | — | Responsable |
 | Informe ejecutivo diario (consolidación) | Responsable | Aporta su sección técnica y opinión |
+
+**Gemini** (rol por confirmar con Christian): auditoría comercial independiente —propuesta de valor, precios y planes,
+claridad para pymes y consultoras, comparación con alternativas—. No modifica código ni datos. Su opinión diaria entra a
+`sim.opinions` con `assistant = 'gemini'`, generada por el flujo programado del informe con la API de Gemini (nivel gratis,
+solo datos ficticios) cuando Christian cree la clave y la cargue como *secret* `GEMINI_API_KEY`. Sin clave, el informe indica
+«Gemini: no disponible». Nunca se escribe una opinión en nombre de Gemini.
 
 ## 3. Propiedad de carpetas
 
@@ -69,14 +75,15 @@ Si el simulador necesita algo de la app (un selector, una función, un dato inic
 | Ambos disponibles | Trabajo coordinado según este archivo |
 | Claude sin créditos | ChatGPT sigue con simulación, auditoría e informes. Puede preparar una corrección en `sim/propuesta-*` para un S1, sin fusionar ni tocar migraciones; queda pendiente de revisión de Claude |
 | ChatGPT sin créditos | Claude sigue corrigiendo. Sus correcciones quedan en `corregido-por-verificar`: no se cierran hasta que ChatGPT las verifique |
-| Ambos sin créditos | Siguen las automatizaciones (GitHub Actions + tareas programadas del simulador). El informe diario se genera igual, indicando la ausencia de opiniones |
+| Gemini sin cuota o sin clave | El informe sale igual, con su sección «no disponible» |
+| Todos sin créditos | Siguen las automatizaciones (GitHub Actions + tareas programadas del simulador). El informe diario se genera igual, indicando la ausencia de opiniones |
 | Recuperación | El que vuelve lee `HANDOFF.md` y los issues actualizados desde su última entrada antes de hacer nada |
 
-Ninguno depende del otro para avanzar en lo autorizado. Nadie asume la verificación de su propio trabajo.
+Ninguno depende de otro para avanzar en lo autorizado. Nadie asume la verificación de su propio trabajo.
 
 ## 7. Consumo de créditos
 
-Objetivo de Christian: 80 % VINKA / 20 % uso personal en cada asistente (ajustable). Reglas:
+Objetivo de Christian: 80 % VINKA / 20 % uso personal en cada asistente (ajustable). Gemini usa solo el nivel gratis de su API, con el tope de llamadas que fije el flujo programado. Reglas:
 - La ejecución rutinaria es programación convencional (Actions, `pg_cron`), no sesiones de asistentes.
 - Cada sesión registra en `HANDOFF.md` su duración aproximada y lo que logró. **No se inventan porcentajes de consumo**:
   si la plataforma no informa el consumo, se escribe «no verificable».
