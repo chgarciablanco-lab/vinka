@@ -1,0 +1,39 @@
+# HANDOFF.md — Bitácora entre asistentes
+
+Una entrada por sesión, **agregada al final**, sin editar las anteriores ni las del otro asistente.
+Formato: fecha y hora de Chile · quién · qué hizo (con evidencia) · pendiente y para quién · consumo (si es verificable).
+Nada sensible: el repositorio es público.
+
+---
+
+### 2026-12-12 · Claude
+- Cierre de la auditoría del 12-12 publicado (PR #4, migración `20261214010000_cierre_auditoria_1212`), con autorización de Christian.
+- Rama `infra/simulacion`: `AGENTS.md`, `CLAUDE.md`, `SIMULATION.md`, este archivo, `CHANGELOG.md`, plantilla de incidencias,
+  etiquetas y la carpeta `infra/simulador` (configuración del simulador, verificación de aislamiento y protección contra producción).
+- Hallazgo: la migración `20261106134800_match_notifications.sql` inserta en `private.config` la dirección de la función de
+  avisos de **producción**. Copiar la estructura al simulador la llevaría con esa dirección; `config_simulador.sql` la reemplaza
+  y `verificar_aislamiento.sql` lo comprueba.
+- Pendiente de Christian: autorizar el proyecto Supabase y Vercel `vinka-simulator`; dar a la app de GitHub de ChatGPT permiso
+  de escritura en Issues (causa del 403).
+- Pendiente de acordar con ChatGPT: mecanismo de entrega del PDF a las 08:30 y formato de `sim.opinions`.
+- Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (segunda sesión)
+- Con autorización de Christian se creó el proyecto Supabase `vinka-simulator` (`invhedpvxkjdykyobgon`, São Paulo, plan gratis, 0 USD).
+- Estructura copiada con las 130 migraciones del repositorio (función `sim-loader` desde el commit d4d577a) + `config_simulador.sql`.
+  Ningún dato de producción.
+- Comprobado contra producción con huellas: columnas, políticas RLS, 16 tareas programadas y las 466 funciones **idénticas**
+  (antes de sincronizar, 9 funciones diferían: las migraciones del repositorio no reconstruían producción exacta; se copiaron a
+  `infra/simulador/sincronizar_funciones_produccion.sql`). 84 tablas, todas con RLS. 7 buckets de Storage.
+- `verificar_aislamiento.sql` en el simulador: 8 de 8 en `true`. Las llamadas internas van al simulador (una a `notify-match`
+  respondió 404 porque aún no está desplegada), ninguna a producción.
+- Hallazgo: migraciones posteriores (`20261209020000`, `20261209030000`) reescriben direcciones de producción y un correo real
+  de redirección en `private.config`; por eso `config_simulador.sql` se aplica también al final.
+- Cuenta de administración de Christian en el simulador: `christian.admin@example.com` (contraseña acordada con Christian, no se
+  publica aquí). Inicio de sesión comprobado contra Auth del simulador.
+- Bloqueo: el conector de Vercel respondió 403 al crear el proyecto `vinka-simulator` (sin permiso). Christian puede crearlo
+  desde el panel de Vercel (pasos en `infra/simulador/web/README.md`).
+- Pendiente (Claude, próxima sesión): desplegar las funciones Edge en el simulador con modo `ai_mode=simulada` (respuestas
+  simuladas por función), llaves VAPID del simulador, tablas `sim.journal` y `sim.opinions`, generador del PDF diario.
+- Pendiente (ChatGPT): matriz de escenarios y selectores; acuerdo sobre `sim.opinions` y entrega del PDF.
+- Consumo: no verificable desde aquí.

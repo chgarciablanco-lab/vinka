@@ -1,0 +1,108 @@
+# SIMULATION.md — VINKA Simulator
+
+Simulación autónoma de **30 días reales consecutivos** del crecimiento orgánico de **VINKA ATS y consultores**.
+Excluidos: VINKA Empleo, comunidad pública y postulantes con cuenta. Los candidatos son registros internos ficticios del ATS
+(postulantes externos, importados, enlaces «Tu proceso», oferta y entrevista sin cuenta).
+
+**Estado: en preparación. No iniciar los 30 días hasta que ambos asistentes validen el entorno y Christian lo autorice.**
+
+## 1. Entorno
+
+| Pieza | Producción (no se toca) | Simulador |
+|---|---|---|
+| Supabase | `vinka` · `jifhlhbntcfnvmcpbexo` · São Paulo | `vinka-simulator` · `invhedpvxkjdykyobgon` · São Paulo · plan gratis (creado el 12-12-2026) |
+| Web | `vinka-alpha` / `vinka-ats` / `vinka-empleo` | Proyecto Vercel gratis `vinka-simulator`, raíz `infra/simulador/web` (pendiente: el conector de Vercel no tiene permiso para crear proyectos) |
+| Correo | modo demo | modo `simulado`: no sale ningún correo; los usuarios ficticios se crean ya confirmados |
+| IA | real | modo `simulada`: respuestas fijas, costo 0. Prueba con IA real solo con presupuesto autorizado |
+| Pagos | demo | demo |
+| Tareas programadas | `pg_cron` | las mismas 16 tareas de `pg_cron`, corriendo en el proyecto del simulador |
+
+La estructura del simulador se crea con las mismas migraciones de `supabase/migrations` y luego
+`infra/simulador/config_simulador.sql`, que reemplaza toda referencia a producción. `infra/simulador/verificar_aislamiento.sql`
+debe dar todo `true` antes de cada día de simulación.
+
+### Persistencia
+
+El proyecto `vinka-simulator` es persistente: base, Auth, Storage, historial y tareas programadas se conservan solos durante
+los 30 días (no hay que restaurar nada entre ejecuciones). Además:
+- **Respaldo diario** (lógico, `pg_dump` de los esquemas `public`, `auth`, `storage`) cifrado y guardado como artefacto de
+  GitHub Actions por 30 días, para recuperar ante un error grave.
+- **Pausa por inactividad**: el plan gratis pausa un proyecto tras 7 días sin actividad; la simulación diaria lo evita.
+- **Límites del plan gratis** a vigilar en el informe: 500 MB de base, 1 GB de Storage, 5 GB de transferencia, 500.000 llamadas
+  a funciones Edge al mes.
+
+### Recuperación sin duplicar operaciones
+
+Cada acción del simulador tiene una clave única `día:usuario:acción:n`, registrada en la tabla `sim.journal` del simulador
+**antes** de ejecutarla y marcada al terminar. Al reanudar tras un corte:
+1. Acciones `terminada` → no se repiten.
+2. Acciones `iniciada` sin terminar → se comprueba en la base si el efecto existe (por ejemplo, el proceso ya creado) y se
+   marca; si no existe, se reintenta una sola vez.
+3. Si la verificación de aislamiento falla, la corrida se detiene y abre un issue `S1`.
+
+### Protección contra producción
+
+- `infra/simulador/guard.cjs`: toda herramienta del simulador llama a `assertSimulator()` al iniciar; aborta si la URL, la
+  clave o cualquier variable contiene `jifhlhbntcfnvmcpbexo` o dominios de producción, o si la URL no es la del simulador.
+- `verificar_aislamiento.sql` comprueba dentro de la base del simulador que `private.config` no apunte a producción.
+- Las claves del simulador viven solo en *secrets* de GitHub (`SIM_SUPABASE_URL`, `SIM_SERVICE_ROLE_KEY`, `SIM_ANON_KEY`).
+  Las claves de producción no se cargan nunca en el flujo del simulador.
+
+## 2. Crecimiento orgánico (referencias flexibles, no metas a forzar)
+
+| Acumulado | Día 7 | Día 14 | Día 21 | Día 30 |
+|---|---|---|---|---|
+| Empresas | 3 | 5 | 8 | 12 |
+| Consultores | 3 | 5 | 7 | 10 |
+| Procesos | 8 | 17 | 29 | 45 |
+| CV | 62 | 145 | 270 | 430 |
+| Entrevistas | 4 | 14 | 32 | 55 |
+| Informes | 3 | 10 | 23 | 40 |
+| Contrataciones | 0 | 1 | 4 | 8 |
+| Procesos cerrados | 0 | 2 | 7 | 14 |
+| Suscripciones demo | 0 | 1 | 3 | 5 |
+
+Deben ocurrir: usuarios inactivos, abandonos, errores humanos, reactivaciones, procesos inconclusos, días sin registros,
+menos actividad el fin de semana. Variación aleatoria **reproducible** (semilla registrada).
+
+Operaciones: 70 % por navegador (Playwright, celular y escritorio) y 30 % por API (supabase-js con usuarios ficticios),
+ajustable. Los flujos críticos van siempre por pantalla.
+
+Datos ficticios: correos `@example.com`, nombres y RUT claramente ficticios (Ley 21.719), CV generados.
+
+## 3. Calendario de cada día (hora de Chile)
+
+| Hora | Qué | Quién |
+|---|---|---|
+| 09:00–19:00 (hábiles), 11:00–14:00 (fin de semana) | Ventanas de actividad del simulador | GitHub Actions (`sim.yml`) |
+| continuo | Tareas programadas de VINKA | `pg_cron` del simulador |
+| 23:30 | Cierre del día: métricas, verificación de aislamiento, respaldo cifrado | GitHub Actions |
+| antes de 07:30 | Opiniones y evaluación sobre 10 de cada asistente (si está disponible) | ChatGPT / Claude |
+| 08:15 | Generación del PDF del día anterior | GitHub Actions |
+| 08:30 | Entrega a Christian | ver sección 4 |
+
+## 4. Informe ejecutivo diario (PDF, 08:30 todos los días)
+
+Contenido obligatorio: A. resumen ejecutivo y decisiones para Christian · B. estadísticas y gráficos (diario, semanal y
+acumulado) · C. evaluación sobre 10 de cada asistente con justificación · D. auditoría de errores · E. evaluación económica
+(costos **reales**, **simulados** y **proyectados** separados) · F. opiniones independientes, recomendaciones conjuntas,
+desacuerdos y prioridades · G. control de recursos de los asistentes (solo datos verificables).
+
+- Lo genera código convencional, no un asistente: si ningún asistente está disponible, el informe sale igual con la sección de
+  opiniones marcada «no disponible». Nunca se escribe una opinión en nombre de otro.
+- Las opiniones se guardan en la base del simulador (`sim.opinions`, una fila por asistente y día), no en el repositorio público.
+- El PDF se guarda en el almacenamiento **privado** del simulador (`informes/AAAA-MM-DD.pdf`) y se entrega a Christian.
+  Mecanismo de entrega: pendiente de acordar (ver `HANDOFF.md`).
+
+Además: auditoría semanal comparativa (domingo), evaluación intermedia (día 15), auditoría final (día 30) y alerta
+extraordinaria ante un `S1`.
+
+## 5. Costos
+
+| Concepto | Estimación |
+|---|---|
+| Supabase `vinka-simulator` | 0 USD dentro de los límites del plan gratis |
+| Vercel `vinka-simulator` | 0 USD (plan Hobby) |
+| GitHub Actions | 0 USD mientras el repositorio sea público; si pasa a privado, 2.000 minutos al mes gratis y la simulación probablemente los supere |
+| IA | 0 USD en modo simulado; la prueba con IA real requiere presupuesto autorizado |
+| Créditos de los asistentes | No verificable desde el repositorio; cada uno lo informa si su plataforma lo permite |
