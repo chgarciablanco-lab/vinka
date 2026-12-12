@@ -1,0 +1,15 @@
+[
+  { "name": "bug", "color": "d73a4a", "description": "Error de VINKA" },
+  { "name": "S1", "color": "b60205", "description": "Bloquea la operación o expone datos · objetivo < 24 h" },
+  { "name": "S2", "color": "e99695", "description": "Función principal falla · objetivo < 72 h" },
+  { "name": "S3", "color": "fbca04", "description": "Falla con alternativa · lote semanal" },
+  { "name": "S4", "color": "fef2c0", "description": "Menor o visual · lote semanal" },
+  { "name": "por-reproducir", "color": "c5def5", "description": "Reportado, falta reproducirlo" },
+  { "name": "confirmado", "color": "1d76db", "description": "Reproducido" },
+  { "name": "en-curso", "color": "0052cc", "description": "Claude lo está corrigiendo" },
+  { "name": "corregido-por-verificar", "color": "5319e7", "description": "Corrección publicada en una rama; falta la verificación independiente" },
+  { "name": "verificado", "color": "0e8a16", "description": "ChatGPT verificó la corrección (se cierra)" },
+  { "name": "necesita-gancho", "color": "bfdadc", "description": "El simulador necesita algo de la app (selector, RPC, dato inicial)" },
+  { "name": "simulacion", "color": "d4c5f9", "description": "Infraestructura o comportamiento del simulador" },
+  { "name": "decision-christian", "color": "f9d0c4", "description": "Requiere una decisión de Christian" }
+]

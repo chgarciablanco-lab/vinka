@@ -1,0 +1,44 @@
+name: Error encontrado
+description: Error de VINKA (simulación, auditoría o uso). Sin datos personales ni credenciales: el repositorio es público.
+labels: ["bug", "por-reproducir"]
+body:
+  - type: dropdown
+    id: severidad
+    attributes:
+      label: Severidad
+      options:
+        - S1 · bloquea la operación o expone datos
+        - S2 · una función principal falla
+        - S3 · falla con alternativa
+        - S4 · menor o visual
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Versión (commit o despliegue), placeholder: "2de27bb" }
+    validations: { required: true }
+  - type: input
+    id: entorno
+    attributes: { label: Entorno y día de simulación, placeholder: "vinka-simulator · día 4 · semilla 1234" }
+    validations: { required: true }
+  - type: input
+    id: usuario
+    attributes: { label: Usuario ficticio y dispositivo, placeholder: "empresa-03@example.com · celular" }
+  - type: textarea
+    id: pasos
+    attributes: { label: Pasos para reproducirlo, placeholder: "1. …\n2. …" }
+    validations: { required: true }
+  - type: textarea
+    id: esperado
+    attributes: { label: Resultado esperado }
+    validations: { required: true }
+  - type: textarea
+    id: obtenido
+    attributes: { label: Resultado obtenido }
+    validations: { required: true }
+  - type: textarea
+    id: evidencia
+    attributes: { label: Evidencia, description: "Captura, traza o enlace al artefacto de Actions. Nada sensible." }
+  - type: input
+    id: reporta
+    attributes: { label: Reportado por, placeholder: "ChatGPT · simulación" }
+    validations: { required: true }
