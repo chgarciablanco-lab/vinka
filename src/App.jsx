@@ -10,6 +10,7 @@ import { useAuth } from './lib/auth'
 import { useHeartbeat } from './lib/presence'
 import { BottomNav, Spinner, Svg } from './components/ui'
 import { DesktopNav } from './components/DesktopNav'
+import { LegalUpdate } from './components/LegalUpdate'
 import { ErrorBoundary, isStaleChunk, reloadForNewVersion } from './components/ErrorBoundary'
 import { readPendingInvite } from './lib/invite'
 import { hostLanding } from './lib/siteHost'
@@ -85,6 +86,7 @@ const PublicJob = lz(() => import('./pages/PublicJobs'), 'PublicJob')
 const PublicInterview = lz(() => import('./pages/PublicInterview'))
 const PublicOffer = lz(() => import('./pages/PublicOffer'))
 const PublicStatus = lz(() => import('./pages/PublicStatus'))
+const PublicConsent = lz(() => import('./pages/PublicConsent'))
 const Compare = lz(() => import('./pages/company/Compare'))
 const Automations = lz(() => import('./pages/company/Automations'))
 const Plan = lz(() => import('./pages/company/Plan'))
@@ -192,7 +194,7 @@ export default function App() {
   if (loading || (session && !profile)) return <div className="flex h-full"><Spinner /></div>
 
   // Si ya había una cuenta cargada y una actualización falla, se conserva lo último confiable y se avisa con opción de reintentar
-  const wrap = (routes) => <>{session && loadError && profile && <RefreshBanner onRetry={refresh} />}<ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<Loading />}>{routes}</Suspense></ErrorBoundary></>
+  const wrap = (routes) => <>{session && loadError && profile && <RefreshBanner onRetry={refresh} />}{session && profile && !loadError && <LegalUpdate />}<ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<Loading />}>{routes}</Suspense></ErrorBoundary></>
 
   const common = [
     <Route key="legal" path="/legal/:doc" element={<Legal />} />,
@@ -204,6 +206,7 @@ export default function App() {
     <Route key="pubiv" path="/entrevista/:token" element={<PublicInterview />} />,
     <Route key="puboffer" path="/oferta/:token" element={<PublicOffer />} />,
     <Route key="pubstatus" path="/proceso/:token" element={<PublicStatus />} />,
+    <Route key="pubconsent" path="/autorizacion/:token" element={<PublicConsent />} />,
     <Route key="help" path="/ayuda" element={<Help />} />,
     <Route key="quote" path="/cotizar" element={<Quote />} />,
     <Route key="p-empleo" path="/portada/empleo" element={<EmpleoLanding />} />,
@@ -342,7 +345,7 @@ export default function App() {
       { section: 'Usuarios' },
       { to: '/postulantes', label: 'Postulantes', icon: 'people' }, { to: '/usuarios-empresas', label: 'Usuarios de empresas', icon: 'building' },
       { section: 'Empresas' },
-      { to: '/verificar', label: 'Por verificar', icon: 'shield' }, { to: '/empresas', label: 'Todas las empresas', icon: 'building' }, { to: '/denuncias', label: 'Denuncias', icon: 'doc' }, { to: '/sugerencias', label: 'Errores y sugerencias', icon: 'chat' },
+      { to: '/verificar', label: 'Por verificar', icon: 'shield' }, { to: '/empresas', label: 'Todas las empresas', icon: 'building' }, { to: '/denuncias', label: 'Denuncias', icon: 'doc' }, { to: '/sugerencias', label: 'Errores y sugerencias', icon: 'chat' }, { to: '/solicitudes-datos', label: 'Datos personales', icon: 'shield' },
       { section: 'Cuenta' }, { to: '/equipo-vinka', label: 'Equipo VINKA', icon: 'people' }, { to: '/avisos', label: 'Avisos', icon: 'bell' }, { to: '/cuenta', label: 'Mi cuenta', icon: 'user' },
     ]
     return (
@@ -363,6 +366,7 @@ export default function App() {
         <Route path="/empresas" element={<WithNav items={nav}><Admin section="all" /></WithNav>} />
         <Route path="/denuncias" element={<WithNav items={nav}><Admin section="reports" /></WithNav>} />
         <Route path="/sugerencias" element={<WithNav items={nav}><Admin section="feedback" /></WithNav>} />
+        <Route path="/solicitudes-datos" element={<WithNav items={nav}><Admin section="privacy" /></WithNav>} />
         <Route path="/cuenta" element={<WithNav items={nav}><AdminAccount /></WithNav>} />
         <Route path="/admin" element={<Navigate to="/" replace />} />
         <Route path="/avisos" element={<Notifications />} />

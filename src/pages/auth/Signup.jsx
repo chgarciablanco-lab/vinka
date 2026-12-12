@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { LEGAL_VERSION } from '../../lib/legal'
 import { supabase, errMsg } from '../../lib/supabase'
 import { REGIONES, TAMANOS, AREAS } from '../../lib/catalog'
 import { formatRut, validRut } from '../../lib/rut'
@@ -43,7 +44,7 @@ export function SignupCandidate() {
       email: f.email.trim(), password: f.password,
       options: {
         emailRedirectTo: window.location.origin,
-        data: { role: 'candidate', first_name: f.first_name.trim(), last_name: f.last_name.trim(), phone: '+569' + f.phone.replace(/\D/g, ''), terms_accepted: true, marketing_opt_in: mkt },
+        data: { role: 'candidate', first_name: f.first_name.trim(), last_name: f.last_name.trim(), phone: '+569' + f.phone.replace(/\D/g, ''), terms_accepted: true, terms_version: LEGAL_VERSION, marketing_opt_in: mkt },
       },
     })
     setBusy(false)
@@ -118,7 +119,7 @@ export function SignupCompany() {
       email: a.email.trim(), password: a.password,
       options: {
         emailRedirectTo: window.location.origin,
-        data: { role: 'company', first_name: a.first_name.trim(), last_name: a.last_name.trim(), phone: a.phone.trim(), terms_accepted: true, marketing_opt_in: mkt, company },
+        data: { role: 'company', first_name: a.first_name.trim(), last_name: a.last_name.trim(), phone: a.phone.trim(), terms_accepted: true, terms_version: LEGAL_VERSION, marketing_opt_in: mkt, company },
       },
     })
     setBusy(false)

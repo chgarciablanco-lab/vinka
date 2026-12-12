@@ -22,7 +22,7 @@ export function ScreeningSheet({ open, title, questions = [], onSubmit, onClose 
   return (
     <Sheet open={open} onClose={onClose} title="Antes de enviar tu interés">
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-tinta-3">La empresa pide responder {questions.length === 1 ? 'una pregunta' : `${questions.length} preguntas`} para <b className="text-tinta">{title}</b>. Responde con la verdad: así llegas a los procesos que te calzan.</p>
+        <p className="text-sm text-tinta-3">La empresa pide responder {questions.length === 1 ? 'una pregunta' : `${questions.length} preguntas`} para <b className="text-tinta">{title}</b>. Responde con la verdad: así llegas a los procesos que te calzan. Si una respuesta no cumple un requisito excluyente, la empresa lo verá marcado, pero no te descarta automáticamente: decide una persona.</p>
         {questions.map((q, i) => (
           <fieldset key={q.id} className="flex flex-col gap-2">
             <legend className="label mb-2">{i + 1}. {q.text}</legend>

@@ -64,4 +64,4 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://localhost:4173 > /dev/null && exit 0; sleep 1; done
           cat /tmp/preview.log; exit 1
       # Regresiones transversales (fallas de carga, enlaces, correo, reportes, fechas) y las de cada flujo crítico
-      - run: node tests/ui/run.cjs auditoria_1112 auditoria_1012 proceso_sin_cuenta oferta_sin_cuenta entrevista_sin_cuenta ficha_pestanas
+      - run: node tests/ui/run.cjs auditoria_1112 auditoria_1012 proceso_sin_cuenta oferta_sin_cuenta entrevista_sin_cuenta ficha_pestanas ley_21719 informes_ia

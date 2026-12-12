@@ -268,7 +268,6 @@ function CandidateCard({ a, c, onChange, onToast }) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const editable = a.can_manage && a.status === 'abierta'
-  const consent = async () => { setErr(''); try { await rpc('eval_set_consent', { p_cand: c.id }); onChange() } catch (e) { setErr(e.message) } }
   const generate = async () => {
     if (c.report && !window.confirm('Se generará un informe nuevo (se usa un informe del límite mensual). El actual queda como versión anterior. ¿Continuar?')) return
     setBusy(true); setErr('')
@@ -290,12 +289,7 @@ function CandidateCard({ a, c, onChange, onToast }) {
         {editable && <>
           <FileList files={c.files} canManage={editable} onChange={onChange} />
           <FileAdder assessmentId={a.id} candId={c.id} onDone={onChange} />
-          {c.consent_at ? <span className="text-xs text-[#1E6B3F]">✓ Autorización de la persona registrada por {c.consent_by} el {fdate(c.consent_at)}</span> : (
-            <label className="flex items-start gap-2.5 rounded-xl bg-[#FFF9E8] px-3 py-2.5 text-[13px] leading-snug text-[#5C3E00]">
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#D02E72]" onChange={(e) => e.target.checked && consent()} />
-              <span>Confirmo que {c.full_name} autorizó esta evaluación y que sus documentos se procesen con inteligencia artificial.</span>
-            </label>
-          )}
+          <ConsentPanel a={a} c={c} onChange={onChange} onToast={onToast} />
           {c.consent_at && <DiscPanel a={a} c={c} editable={editable} onChange={onChange} onToast={onToast} />}
           <button className="btn flex items-center justify-center gap-2" disabled={busy || !c.consent_at || !(c.files.length || c.disc?.status === 'completado')} onClick={generate}>
             <Sparkle />{busy ? 'Redactando el informe… (1 a 2 minutos)' : c.report ? 'Generar informe de nuevo' : 'Generar informe con IA'}
@@ -476,6 +470,60 @@ function DiscBars({ values }) {
           <span className="text-[11px] text-tinta-3">{STYLE[f].nombre}</span>
         </div>
       ))}
+    </div>
+  )
+}
+
+/* Autorización de la persona (Ley 21.719: consentimiento expreso que la empresa debe poder probar).
+   Por defecto la persona autoriza desde su teléfono con un enlace; si ya la dio por escrito, el equipo deja constancia de cómo. */
+function ConsentPanel({ a, c, onChange, onToast }) {
+  const [link, setLink] = useState('')
+  const [declare, setDeclare] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (c.consent_at) return (
+    <span className="text-xs text-[#1E6B3F]" data-testid="consent-ok">
+      {c.consent_method === 'persona' ? `✓ ${c.full_name.split(' ')[0]} autorizó la evaluación el ${fdate(c.consent_at)}` : `✓ Autorización declarada por ${c.consent_by} el ${fdate(c.consent_at)}${c.consent_note ? ` · ${c.consent_note}` : ''}`}
+    </span>
+  )
+  const create = async () => {
+    setBusy(true); setErr('')
+    try { const d = await rpc('eval_consent_link', { p_cand: c.id }); setLink(`${window.location.origin}/autorizacion/${d.token}`); onChange() } catch (e) { setErr(e.message) }
+    setBusy(false)
+  }
+  const save = async () => {
+    setBusy(true); setErr('')
+    try { await rpc('eval_set_consent', { p_cand: c.id, p_note: note }); setDeclare(false); onChange() } catch (e) { setErr(e.message) }
+    setBusy(false)
+  }
+  const copy = async () => { try { await navigator.clipboard.writeText(link); onToast('Enlace copiado.') } catch { setErr('No pudimos copiar. Mantén presionado el enlace para copiarlo.') } }
+  const wa = `https://wa.me/?text=${encodeURIComponent(`Hola ${c.full_name.split(' ')[0]}, para continuar con la evaluación de ${a.title} (${a.company}) necesitamos tu autorización. Revísala aquí: ${link}`)}`
+  return (
+    <div className="flex flex-col gap-2 rounded-xl bg-[#FFF9E8] px-3 py-2.5 text-[13px] leading-snug text-[#5C3E00]" data-testid="consent-panel">
+      <span><b>Falta la autorización de {c.full_name.split(' ')[0]}.</b> {c.consent_revoked_at ? `No autorizó o retiró su autorización el ${fdate(c.consent_revoked_at)}.` : 'Sin ella no se pueden enviar el test DISC ni preparar el informe con IA.'}</span>
+      {link ? (
+        <div className="flex flex-col gap-1.5">
+          <span className="break-all rounded-lg bg-white px-2 py-1.5 text-[12px] text-tinta-2">{link}</span>
+          <div className="grid grid-cols-2 gap-2"><button className="btn-sm h-10 border border-linea bg-white" onClick={copy}>Copiar enlace</button><a className="btn-sm h-10 bg-[#1E6B3F] text-white" href={wa} target="_blank" rel="noreferrer">WhatsApp</a></div>
+          <span className="text-[12px]">Vence en 14 días. Te avisaremos cuando responda.</span>
+        </div>
+      ) : !declare && (
+        <div className="grid grid-cols-2 gap-2">
+          <button className="btn-sm h-10 bg-morado text-white" disabled={busy} onClick={create}>{c.consent_link_expires ? 'Nuevo enlace' : 'Pedir autorización'}</button>
+          <button className="btn-sm h-10 border border-linea bg-white" onClick={() => setDeclare(true)}>Ya la tengo por escrito</button>
+        </div>
+      )}
+      {c.consent_link_expires && !link && !declare && <span className="text-[12px]">Enlace enviado · vence el {fdate(c.consent_link_expires)}</span>}
+      {declare && (
+        <div className="flex flex-col gap-1.5">
+          <label className="flex flex-col gap-1"><span className="text-[12px] font-semibold">¿Cómo y cuándo la obtuviste?</span>
+            <input className="input h-10 text-[13px]" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ej.: firmó autorización en papel el 10-12, archivada en carpeta" /></label>
+          <span className="text-[12px]">Guarda esa constancia: la ley pide que la empresa pueda probar la autorización.</span>
+          <div className="grid grid-cols-2 gap-2"><button className="btn-sm h-10 border border-linea bg-white" onClick={() => setDeclare(false)}>Cancelar</button><button className="btn-sm h-10 bg-morado text-white" disabled={busy || note.trim().length < 10} onClick={save}>Registrar</button></div>
+        </div>
+      )}
+      <ErrorBox>{err}</ErrorBox>
     </div>
   )
 }

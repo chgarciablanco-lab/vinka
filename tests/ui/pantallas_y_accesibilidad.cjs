@@ -10,7 +10,7 @@ const svcs = [{ id: 'cv', name: 'Revisión de CV', price_clp: 14990, includes: [
 const plans = [{ id: 'pyme', name: 'Pyme', price_clp: 29990, max_active_jobs: 5, max_members: 3, ai_monthly: 200, sort: 2, promo_credits: 1, promo_days: 7, public: true }]
 const nova = { id: CO, display_name: 'Nova Retail', kind: 'empresa', parent_id: null, verification_status: 'verified', slug: 'nova', clients: 0, managed_by: null, comuna: 'Talca', region: 'Maule' }
 const roles = {
-  publico: { session: false, tables: {}, rpc: {}, paths: ['/', '/ingresar', '/registro/candidato', '/registro/empresa', '/portada/ats', '/portada/empleo'] },
+  publico: { session: false, tables: {}, rpc: {}, paths: ['/', '/ingresar', '/registro/candidato', '/registro/empresa', '/portada/ats', '/portada/empleo', '/legal/privacidad', '/legal/terminos', '/autorizacion/x'] },
   postulante: { tables: { profiles: { id: UID, role: 'candidate', first_name: 'Camila', last_name: 'R' }, candidate_profiles: { user_id: UID, onboarding_done: true, is_public: true, headline: 'Vendedora', comuna: 'Talca', region: 'Maule' }, career_services: svcs,
       service_requests: [{ id: 'r1', service_id: 'cv', service_name: 'Revisión de CV', price_clp: 14990, status: 'pago_pendiente', created_at: iso(-1), choice: 'vinka' }] }, rpc: {}, paths: ['/', '/perfil', '/asesoria', '/chats', '/visibilidad', '/cuenta', '/avisos', '/intereses'] },
   empresa: { pick: CO, tables: { profiles: { id: UID, role: 'company', first_name: 'Nova', last_name: 'T' }, plans }, rpc: { my_companies: [{ company_id: CO, role: 'owner', inherited: false, companies: nova }],

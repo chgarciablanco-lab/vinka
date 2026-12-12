@@ -13,6 +13,7 @@ import { CalendarSync } from '../components/CalendarSync'
 import { OnlineToggle, StatusPill } from '../components/Presence'
 import { MyCv } from '../components/MyCv'
 import { pl } from '../lib/text'
+import { PRIVACY_KINDS, PRIVACY_STATUS, PrivacyRequestForm, fday } from '../components/PrivacyRequest'
 
 function Row({ to, title, sub }) {
   return (
@@ -61,10 +62,14 @@ export function MyName() {
   )
 }
 
-/** Ley 21.719: la persona puede descargar una copia de sus datos */
+/** Ley 21.719: la persona puede descargar una copia de sus datos y hacer solicitudes sobre ellos, con plazo */
 export function MyData() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [open, setOpen] = useState(false)
+  const [reqs, setReqs] = useState([])
+  const load = () => supabase.rpc('my_privacy_requests').then(({ data }) => setReqs(data || []), () => {})
+  useEffect(() => { load() }, [])
   const download = async () => {
     setErr(''); setBusy(true)
     const { data, error } = await supabase.rpc('export_my_data')
@@ -75,12 +80,35 @@ export function MyData() {
     a.download = `mis-datos-vinka-${new Date().toISOString().slice(0, 10)}.json`
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
+  const create = async (kind, detail) => {
+    const { data, error } = await supabase.rpc('privacy_request_create', { p_kind: kind, p_detail: detail })
+    if (error) throw new Error(errMsg(error))
+    return data
+  }
   return (
-    <div className="card flex flex-col gap-2 p-4">
+    <div className="card flex flex-col gap-2 p-4" data-testid="my-data">
       <span className="label">Tus datos personales</span>
-      <span className="hint">Descarga una copia de todo lo que VINKA guarda sobre ti. Los procesos cerrados se eliminan automáticamente después de 12 meses.</span>
+      <span className="hint">Descarga una copia de lo que VINKA guarda sobre ti, incluidos los puntajes de IA y su lógica. Los procesos cerrados se eliminan automáticamente después de 12 meses.</span>
       <ErrorBox>{err}</ErrorBox>
-      <button className="btn-sec h-11 text-sm" disabled={busy} onClick={download}><Svg name="download" size={18} />{busy ? 'Preparando…' : 'Descargar mis datos'}</button>
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn-sec h-11 text-sm" disabled={busy} onClick={download}><Svg name="download" size={18} />{busy ? 'Preparando…' : 'Descargar mis datos'}</button>
+        <button className="btn-sec h-11 text-sm" onClick={() => setOpen(true)}>Hacer una solicitud</button>
+      </div>
+      {reqs.length > 0 && (
+        <ul className="flex flex-col divide-y divide-[#F1E7ED]" aria-label="Tus solicitudes">
+          {reqs.map((r) => (
+            <li key={r.id} className="flex flex-col gap-0.5 py-2.5 text-[13px]">
+              <span className="flex justify-between gap-2"><b>{(PRIVACY_KINDS.find(([k]) => k === r.kind) || [, r.kind])[1]}</b><span className="shrink-0 text-tinta-3">{PRIVACY_STATUS[r.status]}</span></span>
+              <span className="text-tinta-3">{r.resolved_at ? `Respondida el ${fday(r.resolved_at)}` : `Plazo: ${fday(r.due_at)}`}</span>
+              {r.response && <span className="whitespace-pre-line text-tinta-2">{r.response}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-xs text-tinta-suave"><Link to="/legal/privacidad" className="underline">Política de privacidad</Link> · cómo usamos la IA, plazos y tus derechos</p>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Solicitud sobre tus datos">
+        <PrivacyRequestForm onSend={create} onDone={load} />
+      </Sheet>
     </div>
   )
 }
