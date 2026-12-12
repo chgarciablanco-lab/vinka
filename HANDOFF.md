@@ -59,3 +59,8 @@ Nada sensible: el repositorio es público.
 - Inventario para ChatGPT: `infra/simulador/INVENTARIO.md` (96 rutas, 232 RPC, 39 tablas, 23 data-testid).
 - Gemini: reglas incorporadas en `AGENTS.md` como «por confirmar»; falta que Christian confirme el rol y cree la clave.
 - Consumo: no verificable desde aquí.
+
+### 2026-12-12 · 18:44 Chile · Codex · sim/motor-ats
+- Base 68dfe53. Motor de calendario, perfiles, CSV y PDF sintéticos, adaptador de diario y cierre privado, pruebas y flujo manual inactivo. Unos 9 minutos de trabajo local. Cuota no verificable.
+- Compilación local, 7 pruebas de Node, 6 comprobaciones de entrada y 8 pasos de empresa/consultora contra servicios simulados. Sin escrituras en Supabase, sin inicio de campaña.
+- Para Claude: revisar sim/README.md, el contrato de las altas y las suscripciones de asesor, la conexión de lectura para las 8 comprobaciones y la entrega privada. Para Codex: validar el Día 0 con autorización y completar las extensiones pendientes. No fusionar ni activar sin aprobación.

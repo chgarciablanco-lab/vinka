@@ -1,0 +1,204 @@
+const { assertSimulator } = require('../infra/simulador/guard.cjs')
+const { plan, hash, dateAt } = require('./plan.cjs')
+const { ref, web, db, client, ok, rpc, ui, perform } = require('./actions.cjs')
+const { readFileSync } = require('node:fs')
+const { chromium } = require('playwright-core')
+const { pdf } = require('./pdf.cjs')
+const check = (v) => {
+  if (!v) throw Error('Configuración o aislamiento inválido')
+}
+function config(env) {
+  check(
+    env.SIM_EXPECTED_REF === ref &&
+      env.SIM_SUPABASE_URL === db &&
+      env.SIM_WEB_URL === web,
+  )
+  assertSimulator(env)
+  check(
+    env.SIM_ENABLED === 'AUTORIZADO' &&
+      env.SIM_PASSWORD_SEED?.length >= 32 &&
+      env.SIM_DB_PASSWORD &&
+      env.SIM_ANON_KEY &&
+      env.SIM_SERVICE_ROLE_KEY,
+  )
+  check(
+    env.SIM_COMMIT === env.GITHUB_SHA && /^[a-f0-9]{40}$/.test(env.SIM_COMMIT),
+  )
+}
+async function once(call, e, run, execute) {
+  const p_key = e.key
+  const r = await call('sim_journal_begin', {
+    p_key,
+    p_run: run,
+    p_day: e.day,
+    p_actor: e.actor.id,
+    p_action: e.type,
+    p_method: ui.includes(e.type) ? 'navegador' : 'api',
+  })
+  if (!r.new) return r.status === 'terminada'
+  const files = [],
+    start = Date.now()
+  let result, error
+  try {
+    result = await execute(files)
+  } catch (err) {
+    error =
+      err.name === 'TimeoutError'
+        ? 'tiempo agotado'
+        : /^Vinka [A-Z0-9]+$/.test(err.message)
+          ? err.message
+          : 'revisar evidencia'
+  }
+  await call('sim_journal_finish', {
+    p_key,
+    p_status: error ? 'fallida' : 'terminada',
+    p_detail: { ...result, files, ms: Date.now() - start },
+    p_error: error || null,
+  })
+  return !error
+}
+async function main(env) {
+  config(env)
+  const start = env.SIM_START,
+    seed = Number(env.SIM_SEED),
+    { events } = plan(start, seed)
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Santiago',
+  }).format(new Date())
+  const auto = process.argv[2] === 'auto'
+  const task = auto ? require('./calendar.cjs').due(start, new Date()) : null
+  if (auto && !task) return
+  const close = auto ? task.mode === 'cierre' : process.argv[2] === 'cierre'
+  check(auto || close || process.argv[2] === 'actividad')
+  const date = close ? dateAt(today, -1) : today
+  const day = 1 + (Date.parse(date) - Date.parse(start)) / 86400000
+  check(day >= 1 && day <= 30)
+  const slot = auto ? task.slot : Number(env.SIM_SLOT)
+  check(close || [0, 1, 2, 3].includes(slot))
+  const pg = new (require('pg').Client)({
+    host: 'db.' + ref + '.supabase.co',
+    user: 'postgres',
+    database: 'postgres',
+    password: env.SIM_DB_PASSWORD,
+    ssl: { rejectUnauthorized: true },
+    connectionTimeoutMillis: 12000,
+    statement_timeout: 15000,
+  })
+  await pg.connect()
+  let browser
+  try {
+    const controls = (
+      await pg.query(
+        readFileSync(
+          __dirname + '/../infra/simulador/verificar_aislamiento.sql',
+          'utf8',
+        ),
+      )
+    ).rows
+    check(controls.length === 8 && controls.every((x) => x.ok === true))
+    check(
+      (await pg.query("select value from private.config where key='sim_ref'"))
+        .rows[0]?.value === ref,
+    )
+    check(
+      (await pg.query('select pg_try_advisory_lock(823601) locked')).rows[0]
+        .locked,
+    )
+    const admin = client(env.SIM_SERVICE_ROLE_KEY)
+    const call = (n, p) => rpc(admin, n, p)
+    const store = (bucket, path, bytes, contentType) =>
+      ok(
+        admin.storage
+          .from(bucket)
+          .upload(path, bytes, { contentType, upsert: false }),
+      )
+    if (close) {
+      const p_jornada = date,
+        m = await call('sim_close_day', { p_jornada })
+      const history = await call('sim_daily_stats', {
+        p_desde: start,
+        p_hasta: date,
+      })
+      const rows = (
+        await pg.query(
+          'select key,status,detail,action,error from sim.journal where sim_day=$1 order by started_at',
+          [day],
+        )
+      ).rows
+      const opinions = await call('sim_opinions', { p_jornada })
+      const file = pdf(m, history, opinions, rows, day)
+      const put = async (bucket, path, bytes, mime) => {
+        const list = await ok(
+          admin.storage.from(bucket).list('', { search: path }),
+        )
+        if (!list.some((x) => x.name === path))
+          await store(bucket, path, bytes, mime)
+      }
+      await put(
+        'evidencias',
+        date + '.json',
+        Buffer.from(
+          JSON.stringify({ m, rows, day, seed, sha: env.GITHUB_SHA }),
+        ),
+        'application/json',
+      )
+      await put('informes', date + '.pdf', file, 'application/pdf')
+      return
+    }
+    check(
+      !(
+        await pg.query('select 1 from sim.daily_stats where jornada=$1', [date])
+      ).rowCount,
+    )
+    const existing = await pg.query(
+      `select 1 from sim.runs where seed is distinct from $1 or (started_at at time zone 'America/Santiago')::date-sim_day+1 <> $2::date limit 1`,
+      [seed, start],
+    )
+    check(!existing.rowCount)
+    const run =
+      date + '-' + slot + '-' + env.GITHUB_RUN_ID + '-' + env.GITHUB_RUN_ATTEMPT
+    const state = (status) =>
+      call('sim_run', {
+        p_run: run,
+        p_status: status,
+        p_day: day,
+        p_seed: seed,
+        p_commit: env.GITHUB_SHA,
+      })
+    await state('en_curso')
+    let failures = 0
+    try {
+      browser = await chromium.launch({
+        executablePath: env.SIM_CHROME || '/usr/bin/google-chrome',
+        args: ['--disable-quic'],
+      })
+      for (const e of events.filter((x) => x.day === day && x.slot === slot)) {
+        const success = await once(call, e, run, (files) =>
+          perform(admin, browser, e, async (tag, bytes) => {
+            const path =
+              date + '/' + hash(e.key).slice(0, 16) + '-' + tag + '.png'
+            await store('evidencias', path, bytes, 'image/png')
+            files.push(path)
+          }),
+        )
+        if (!success) failures++
+      }
+      if (failures) throw Error('acciones pendientes')
+    } catch (err) {
+      await state('fallida')
+      throw err
+    }
+    await state('terminada')
+  } finally {
+    await browser?.close()
+    await pg.end()
+  }
+}
+if (require.main === module)
+  main(process.env).catch(() => {
+    console.error(
+      'Corrida detenida. Revisar configuración, controles y registro privado.',
+    )
+    process.exitCode = 1
+  })
+module.exports = { once, config }

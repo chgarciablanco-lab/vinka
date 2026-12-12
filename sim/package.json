@@ -1,0 +1,17 @@
+{
+  "name": "sim",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test ../tests/sim/core.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "commonjs",
+  "dependencies": {
+    "jspdf": "4.2.1",
+    "pg": "8.23.1",
+    "playwright-core": "1.66.0"
+  },
+  "private": true
+}
