@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './lib/auth'
 import App from './App'
+import { SimBanner } from './components/SimBanner'
 import './index.css'
 import { registerSW } from './lib/push'
 import { installGlobalErrorHandlers } from './components/ErrorBoundary'
@@ -26,6 +27,7 @@ installGlobalErrorHandlers()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
+    <SimBanner />
     <BrowserRouter>
       <AuthProvider>
         <App />

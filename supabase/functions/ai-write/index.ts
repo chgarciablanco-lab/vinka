@@ -1,6 +1,10 @@
 // Asistente de redacción de VINKA. Solo usuarios con sesión; límite diario por persona.
 // Entrada: { task, mode, context }  ·  Salida: { text } o { items }
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { makeAiFetch, simActive } from '../_shared/ia_simulada.ts'
+// IA simulada solo en el entorno vinka-simulator (ver _shared/ia_simulada.ts); en producción SIM queda en false
+let SIM = false
+const aiFetch = makeAiFetch(() => SIM)
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 const cors = {
@@ -187,7 +191,7 @@ async function parseCv(key: string, cfg: any, c: any) {
     content.push({ type: 'text', text: `Currículum:\n<<<\n${clip(c.text, 30000)}\n>>>` })
   } else throw new Error('No pudimos leer el archivo. Prueba con un PDF, un Word o una foto clara de tu CV.')
   content.push({ type: 'text', text: CV_PROMPT })
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await aiFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: cfg?.ai_model || 'claude-haiku-5-5', max_tokens: 2500, thinking: { type: 'disabled' }, system: RULES, messages: [{ role: 'user', content }] }),
@@ -240,7 +244,7 @@ Responde SOLO con un objeto JSON:
 }
 
 async function callModel(key: string, cfg: any, text: string, max: number) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await aiFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: cfg?.ai_model || 'claude-haiku-5-5', max_tokens: max, thinking: { type: 'disabled' }, system: RULES, messages: [{ role: 'user', content: text }] }),
@@ -258,7 +262,8 @@ Deno.serve(async (req) => {
     if (!u?.user) return json({ error: 'Inicia sesión para usar el asistente.' }, 401)
 
     const { data: cfg } = await sb.rpc('get_push_config')
-    const key = Deno.env.get('ANTHROPIC_API_KEY') || cfg?.anthropic_key || ''
+    SIM = simActive(cfg)
+    const key = Deno.env.get('ANTHROPIC_API_KEY') || cfg?.anthropic_key || (SIM ? 'simulada' : '')
     if (!key) return json({ error: 'El asistente de IA aún no está activado.' }, 503)
 
     const { task, mode = 'write', context = {} } = await req.json()

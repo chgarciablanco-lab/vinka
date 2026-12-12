@@ -1,7 +1,8 @@
+import { SIM, SIM_VAPID_PUBLIC } from './simEnv'
 import { supabase } from './supabase'
 
 // Clave pública VAPID (la privada vive solo en el servidor)
-const VAPID_PUBLIC = 'BOxLHigiOPa_dmBL-gQXnKllUTDi-oDuTJIvY4Qf42X1_r7jAoqfN0GE8MOKAck7ovSAvzaLscHfOeE1Pb-Yhao'
+const VAPID_PUBLIC = SIM ? SIM_VAPID_PUBLIC : 'BOxLHigiOPa_dmBL-gQXnKllUTDi-oDuTJIvY4Qf42X1_r7jAoqfN0GE8MOKAck7ovSAvzaLscHfOeE1Pb-Yhao'
 
 const b64ToU8 = (s) => {
   const pad = '='.repeat((4 - (s.length % 4)) % 4)
