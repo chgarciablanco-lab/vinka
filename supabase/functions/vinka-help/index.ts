@@ -1,6 +1,10 @@
 // Asistente de ayuda de VINKA. Web (sin sesión): dudas sobre la app. App (con sesión): dudas y reportes de errores o mejoras.
 // Entrada: { messages: [{role, content}], viewer, path }  ·  Salida: { reply, report_id? }
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { makeAiFetch, simActive } from '../_shared/ia_simulada.ts'
+// IA simulada solo en el entorno vinka-simulator (ver _shared/ia_simulada.ts); en producción SIM queda en false
+let SIM = false
+const aiFetch = makeAiFetch(() => SIM)
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 const cors = {
@@ -94,7 +98,8 @@ Deno.serve(async (req) => {
     if (!viewer) return json({ error: 'No pudimos identificar tu navegador. Recarga la página.' }, 400)
 
     const { data: cfg } = await sb.rpc('get_push_config')
-    const key = Deno.env.get('ANTHROPIC_API_KEY') || cfg?.anthropic_key || ''
+    SIM = simActive(cfg)
+    const key = Deno.env.get('ANTHROPIC_API_KEY') || cfg?.anthropic_key || (SIM ? 'simulada' : '')
     if (!key) return json({ error: 'El asistente aún no está activado.' }, 503)
     const { data: ok } = await sb.rpc('help_quota', { p_viewer: viewer, p_limit: user ? 60 : 25, p_global: 4000 })
     if (!ok) return json({ reply: 'Por hoy llegaste al máximo de consultas al asistente. Revisa los [tutoriales](/tutoriales) o vuelve mañana.' })
@@ -112,7 +117,7 @@ Deno.serve(async (req) => {
     } else system += WEB_RULES
 
     const call = async (messages: any[]) => {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
+      const r = await aiFetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
         headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model: cfg?.ai_model || 'claude-haiku-5-5', max_tokens: 700, thinking: { type: 'disabled' }, system, messages, ...(tools.length ? { tools } : {}) }),

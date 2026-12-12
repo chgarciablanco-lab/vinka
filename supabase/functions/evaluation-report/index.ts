@@ -5,6 +5,10 @@
 // Salida:  { report_id } (informe), { section, value } (sección) o { comparison_id } (comparativo). La persona revisa, edita y cierra el informe en la app.
 // Modo de prueba (sin base de datos ni cupo): cabecera x-eval-test con el secreto EVAL_TEST_TOKEN y { test: { profile, title, files: [...] } }.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { makeAiFetch, simActive } from '../_shared/ia_simulada.ts'
+// IA simulada solo en el entorno vinka-simulator (ver _shared/ia_simulada.ts); en producción SIM queda en false
+let SIM = false
+const aiFetch = makeAiFetch(() => SIM)
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 const cors = {
@@ -113,7 +117,7 @@ async function buildContent(ctx: { title: string; client: string; profile: strin
 }
 
 async function callClaude(key: string, system: string, content: any[], tool: any, maxTokens: number) {
-  const r = await fetch('https://api.anthropic.com/v1/messages', {
+  const r = await aiFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': key, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
     body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, system: system + `\n\nEntrega tu respuesta únicamente llamando a la herramienta ${tool.name}.`, tools: [tool], tool_choice: { type: 'auto' }, messages: [{ role: 'user', content }] }),
@@ -219,7 +223,8 @@ Deno.serve(async (req) => {
   let begun: { company_id: string; month: string } | null = null
   try {
     const { data: cfg } = await sb.rpc('get_push_config')
-    const key = Deno.env.get('ANTHROPIC_API_KEY') || cfg?.anthropic_key || ''
+    SIM = simActive(cfg)
+    const key = Deno.env.get('ANTHROPIC_API_KEY') || cfg?.anthropic_key || (SIM ? 'simulada' : '')
     if (!key) return json({ error: 'La IA aún no está activada.' }, 503)
     const body = await req.json().catch(() => ({}))
 
