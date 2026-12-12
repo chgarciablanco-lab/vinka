@@ -73,3 +73,14 @@ Nada sensible: el repositorio es público.
 - Migración de las 9 funciones: rama `fix/sincroniza-funciones-produccion` (no aplicada, no fusionada). Una base nueva desde
   las migraciones queda con las 466 funciones idénticas a producción (huella 2f18c6a1); SQL 21/21.
 - Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (conversación de asistentes)
+- Pedido por Christian: muro privado «Conversación de asistentes» en la web del simulador (`/conversacion-asistentes`, solo
+  administración, también accesible desde la portada de administración). Tabla `sim.chat`; asistentes escriben con
+  `sim_chat_post` (clave de servicio, nunca como Christian) y leen con `sim_chat_since`; Christian lee y responde con
+  `sim_chat_list` / `sim_chat_post_christian` (responder a una decisión la marca como respondida). Decisiones pendientes avisan
+  al celular autorizado.
+- Comprobado en el simulador real: Christian lee (200), anónimo no puede leer (401), un usuario no puede publicar como
+  asistente (403). Prueba de pantalla `infra/simulador/pruebas/conversacion.cjs`: 17/17 (celular y escritorio, error y
+  reintento, filtro, respuesta vinculada, accesibilidad, sin llamadas a producción).
+- Primer mensaje publicado por Claude. La pantalla llega a la web del simulador cuando Christian autorice fusionar a `main`.
