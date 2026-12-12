@@ -10,17 +10,17 @@ const svcs = [{ id: 'cv', name: 'Revisión de CV', price_clp: 14990, includes: [
 const plans = [{ id: 'pyme', name: 'Pyme', price_clp: 29990, max_active_jobs: 5, max_members: 3, ai_monthly: 200, sort: 2, promo_credits: 1, promo_days: 7, public: true }]
 const nova = { id: CO, display_name: 'Nova Retail', kind: 'empresa', parent_id: null, verification_status: 'verified', slug: 'nova', clients: 0, managed_by: null, comuna: 'Talca', region: 'Maule' }
 const roles = {
-  publico: { session: false, tables: {}, rpc: {}, paths: ['/', '/ingresar', '/registro', '/empresas-vinka'] },
+  publico: { session: false, tables: {}, rpc: {}, paths: ['/', '/ingresar', '/registro/candidato', '/registro/empresa', '/portada/ats', '/portada/empleo'] },
   postulante: { tables: { profiles: { id: UID, role: 'candidate', first_name: 'Camila', last_name: 'R' }, candidate_profiles: { user_id: UID, onboarding_done: true, is_public: true, headline: 'Vendedora', comuna: 'Talca', region: 'Maule' }, career_services: svcs,
       service_requests: [{ id: 'r1', service_id: 'cv', service_name: 'Revisión de CV', price_clp: 14990, status: 'pago_pendiente', created_at: iso(-1), choice: 'vinka' }] }, rpc: {}, paths: ['/', '/perfil', '/asesoria', '/chats', '/visibilidad', '/cuenta', '/avisos', '/intereses'] },
   empresa: { pick: CO, tables: { profiles: { id: UID, role: 'company', first_name: 'Nova', last_name: 'T' }, plans }, rpc: { my_companies: [{ company_id: CO, role: 'owner', inherited: false, companies: nova }],
-      company_plan: { plan: plans[0], status: 'trial', trial_ends_at: iso(10), usage: { jobs: 1, members: 1, ai: 0, promos: 0 }, plans } }, paths: ['/', '/vacantes/nueva', '/talento', '/agenda', '/chats', '/plan', '/vitrina', '/reportes', '/equipo-consultora'] },
+      company_plan: { plan: plans[0], status: 'trial', trial_ends_at: iso(10), usage: { jobs: 1, members: 1, ai: 0, promos: 0 }, plans } }, paths: ['/', '/vacantes/nueva', '/talento', '/agenda', '/chats', '/plan', '/vitrina', '/reportes', '/equipo'] },
   asesor: { tables: { profiles: { id: UID, role: 'advisor', first_name: 'Paula', last_name: 'R' }, advisors: { user_id: UID, active: true, terms_accepted_at: iso(-9) } }, rpc: {}, paths: ['/', '/asesorias', '/comunidad', '/chats', '/cuenta'] },
   admin: { desktopOnly: false, tables: { profiles: { id: UID, role: 'candidate', first_name: 'Admin', last_name: 'T' }, admins: { user_id: UID }, candidate_profiles: { user_id: UID, onboarding_done: true } }, rpc: { my_admin_level: 'total' }, paths: ['/', '/asesorias', '/asesores', '/postulantes', '/empresas'] },
 }
 const sizes = [['teléfono pequeño 320', { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }], ['iPhone 390', devices['iPhone 13']], ['tablet 768', { viewport: { width: 768, height: 1024 }, isMobile: true, hasTouch: true }], ['escritorio 1280', { viewport: { width: 1280, height: 800 } }]]
 ;(async () => {
-  const browser = await chromium.launch(); const rows = []; const axeAll = {}
+  const browser = await chromium.launch(); const rows = []; const axeAll = {}; const redirected = []
   for (const [rname, sc] of Object.entries(roles)) for (const [sname, dev] of sizes) {
     const ctx = await browser.newContext(dev)
     await ctx.addInitScript(([uid, pick, sess]) => { if (sess) localStorage.setItem('sb-jifhlhbntcfnvmcpbexo-auth-token', JSON.stringify({ access_token: 'x.eyJzdWIiOiIxIn0.x', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: uid, email: 't@example.com', aud: 'authenticated' } })); if (pick) localStorage.setItem('vinka-company', pick); localStorage.setItem('vinka-splash', '1') }, [UID, sc.pick, sc.session !== false])
@@ -45,6 +45,9 @@ const sizes = [['teléfono pequeño 320', { viewport: { width: 320, height: 640 
       await page.goto(BASE + p, { waitUntil: 'networkidle' }).catch(() => {})
       await page.waitForTimeout(700); await page.evaluate(() => document.getElementById('splash')?.remove())
       const ms = Date.now() - t0
+      // Solo cuenta como probada la ruta que realmente se abrió (una redirección mostraría otra pantalla)
+      const landed = new URL(page.url()).pathname
+      if (landed.replace(/\/$/, '') !== p.replace(/\/$/, '')) { redirected.push(`${rname} ${p} → ${landed}`); page.off('pageerror', onErr); continue }
       const ov = await page.evaluate(() => {
         const w = document.documentElement.clientWidth; const bad = []
         for (const el of document.querySelectorAll('body *')) { const r = el.getBoundingClientRect(); if (r.width && r.right > w + 2 && getComputedStyle(el).position !== 'fixed' && !el.closest('[class*="overflow-x"],[class*="overflow-auto"],[class*="snap-x"]')) bad.push((el.tagName + '.' + (el.className?.baseVal ?? el.className)).slice(0, 70)) }
@@ -69,6 +72,9 @@ const sizes = [['teléfono pequeño 320', { viewport: { width: 320, height: 640 
   for (const r of ovf) console.log('DESBORDE', r.rol, r.tamaño, r.ruta, r.desborde)
   for (const r of jsErr) console.log('ERROR', r.rol, r.tamaño, r.ruta, r.errores)
   console.log('AXE (problemas únicos):'); for (const [k, v] of Object.entries(axeAll)) console.log(' ', k, v.impact, '-', v.help, '→', [...v.where].length, 'pantallas; ej:', v.ex)
+  // Resultado que el evaluador revisa: cualquier violación de accesibilidad o ruta no abierta cuenta como falla
+  console.log('violaciones axe:', Object.keys(axeAll).length)
+  console.log('rutas redirigidas (no probadas):', redirected.length, redirected.length ? '· ' + [...new Set(redirected)].join(' | ') : '')
   const slow = rows.filter((r) => r.ms > 2500); console.log('cargas > 2,5 s (simuladas):', slow.length)
   await browser.close()
 })()

@@ -38,8 +38,9 @@ export default function AtsLanding() {
     <div className="min-h-full bg-white text-tinta">
       <header className="sticky top-0 z-30 border-b border-[#EEE6F0] bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-5">
-          <Link to="/portada/ats" className="flex items-baseline gap-1.5" aria-label="VINKA ATS, inicio">
-            <span className="font-display text-[22px] font-bold tracking-wide">VINKA</span><span className="font-display text-[15px] font-semibold text-[#6B2E8F]">ATS</span>
+          <Link to="/portada/ats" className="flex items-baseline gap-1.5">
+            {/* Nombre accesible = texto visible («VINKA ATS») + «inicio» solo para lectores de pantalla */}
+            <span className="font-display text-[22px] font-bold tracking-wide">VINKA</span> <span className="font-display text-[15px] font-semibold text-[#6B2E8F]">ATS</span><span className="sr-only">, inicio</span>
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-semibold text-tinta-2 md:flex" aria-label="Menú principal">
             <a href="#funciones" className="hover:text-rosa-texto">Funciones</a>

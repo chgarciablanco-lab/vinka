@@ -140,7 +140,7 @@ export function SignupCompany() {
 
   return (
     <Screen>
-      <TopBar back={step === 1 ? '/' : () => setStep(1)} title={<span>VINKA <span className="text-[#B85F00]">Company</span></span>} />
+      <TopBar back={step === 1 ? '/' : () => setStep(1)} title={<span>VINKA <span className="text-[#8F4500]">Company</span></span>} />
       <div className="px-6"><Steps /></div>
       {step === 1 ? (
         <form onSubmit={next} className="flex flex-1 flex-col gap-3.5 px-6 pb-8">

@@ -26,7 +26,7 @@ export function TopIcons() {
   return (
     <div className="flex items-center gap-2">
       <Bell />
-      <Link to="/cuenta" aria-label="Mi cuenta" className="rounded-full"><Avatar text={initials(name)} color={colorFor(name)} size={40} round /></Link>
+      <Link to="/cuenta" className="rounded-full"><span className="sr-only">Mi cuenta</span><Avatar text={initials(name)} color={colorFor(name)} size={40} round /></Link>
     </div>
   )
 }

@@ -151,8 +151,31 @@ function ChatsSplit({ items, extra = null }) {
 
 const Loading = () => <div className="flex h-full min-h-[50vh]"><Spinner /></div>
 
+function RefreshBanner({ onRetry }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <div role="alert" className="safe-t fixed inset-x-0 top-0 z-50 flex items-center justify-center gap-3 bg-[#FEF3F2] px-4 py-2 text-sm text-[#7A1E14] shadow">
+      <span>No pudimos actualizar tu cuenta. Lo que ves puede no estar al día.</span>
+      <button className="font-semibold underline" disabled={busy} onClick={async () => { setBusy(true); await onRetry(); setBusy(false) }}>{busy ? 'Reintentando…' : 'Reintentar'}</button>
+    </div>
+  )
+}
+
+function AccountLoadError({ onRetry, onSignOut }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-4 px-6 py-10" role="alert">
+      <span className="font-display text-[20px] font-bold tracking-wide">VINKA</span>
+      <h1 className="text-[20px] font-bold leading-snug">No pudimos cargar tu cuenta</h1>
+      <p className="text-[15px] leading-relaxed text-tinta-2">Tu sesión sigue activa y tus datos están a salvo. Es un problema de conexión o del servidor: inténtalo de nuevo en unos segundos.</p>
+      <button className="btn" disabled={busy} onClick={async () => { setBusy(true); await onRetry(); setBusy(false) }}>{busy ? 'Reintentando…' : 'Reintentar'}</button>
+      <button className="btn-sec" onClick={onSignOut}>Cerrar sesión</button>
+    </div>
+  )
+}
+
 export default function App() {
-  const { session, profile, candidate, company, isAdmin, advisor, loading, recovery, actsAs } = useAuth()
+  const { session, profile, candidate, company, isAdmin, advisor, loading, recovery, actsAs, loadError, refresh, signOut } = useAuth()
   useHeartbeat(!!session && !!profile && profile.show_online !== false)
   const [unseen, setUnseen] = useState(0)
   useUnreadSync(session && profile ? session.user.id : null)
@@ -164,9 +187,12 @@ export default function App() {
   const chatBadge = unreadMsgs > 0 ? unreadMsgs : unseen > 0
   const loc = useLocation()
 
+  // No se pudo leer la cuenta (falla del servidor o de la conexión): nunca se muestra como «no existe»
+  if (session && loadError && !loading && !profile) return <AccountLoadError onRetry={refresh} onSignOut={signOut} />
   if (loading || (session && !profile)) return <div className="flex h-full"><Spinner /></div>
 
-  const wrap = (routes) => <ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<Loading />}>{routes}</Suspense></ErrorBoundary>
+  // Si ya había una cuenta cargada y una actualización falla, se conserva lo último confiable y se avisa con opción de reintentar
+  const wrap = (routes) => <>{session && loadError && profile && <RefreshBanner onRetry={refresh} />}<ErrorBoundary resetKey={loc.pathname}><Suspense fallback={<Loading />}>{routes}</Suspense></ErrorBoundary></>
 
   const common = [
     <Route key="legal" path="/legal/:doc" element={<Legal />} />,

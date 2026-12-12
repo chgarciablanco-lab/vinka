@@ -14,6 +14,7 @@ import { Bell } from '../components/Bell'
 import { dayNum, fmtDayShort, fmtTime } from '../lib/dates'
 import { MeAvatar } from './advisor/Hub'
 import { markRead, useUnread } from '../lib/unread'
+import { LoadError } from '../components/LoadError'
 
 const fmt = (d) => new Date(d).toLocaleString('es-CL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 const lastAt = (m) => new Date(m.last_at || m.created_at).getTime()
@@ -40,9 +41,13 @@ export function ChatList({ extra = null }) {
   const { profile, actsAs } = useAuth()
   const [rows, setRows] = useState(null)
   const [err, setErr] = useState('')
+  const [tries, setTries] = useState(0)
+  const [fail, setFail] = useState(false)
   useEffect(() => {
-    supabase.rpc('my_matches').then(({ data, error }) => { if (error) setErr(errMsg(error)); setRows(data || []) })
-  }, [])
+    setRows(null); setFail(false)
+    // Falla del servidor ≠ «no tienes matches»: se muestra el error con «Reintentar»
+    supabase.rpc('my_matches').then(({ data, error }) => { if (error) setFail(true); else setRows(data || []) }, () => setFail(true))
+  }, [tries])
   const isCompany = actsAs === 'company'
   const { byMatch } = useUnread()
   const pres = usePresence(isCompany ? { users: (rows || []).filter((m) => !m.closed).map((m) => m.candidate_id) } : { companies: (rows || []).filter((m) => !m.closed).map((m) => m.company_id) })
@@ -73,7 +78,7 @@ export function ChatList({ extra = null }) {
           </div>
         )}
         <ErrorBox>{err}</ErrorBox>
-        {rows == null ? <Spinner /> : rows.length === 0 ? (
+        {fail ? <LoadError what="tus chats" onRetry={() => setTries((t) => t + 1)} /> : rows == null ? <Spinner /> : rows.length === 0 ? (
           <Empty title="Aún no tienes matches">El chat se abre cuando ambos se interesan en la misma vacante.</Empty>
         ) : groupChats(rows, isCompany).map((g) => {
           const m = g.latest

@@ -5,11 +5,13 @@ import { ErrorBox, Screen, Spinner, Toast, TopBar } from '../../components/ui'
 import { pl, plw } from '../../lib/text'
 import { BillingBanner } from '../../components/BillingBanner'
 import { Checkout, Receipts } from '../../components/Checkout'
+import { LoadError } from '../../components/LoadError'
+import { fmtDateCl, nextMonthStart } from '../../lib/dates'
 
 const STATUS = { trial: 'Prueba gratuita', active: 'Activo', past_due: 'Pago pendiente', canceled: 'Cancelado' }
 const money = (n) => (n == null ? 'Cotización' : n === 0 ? 'Gratis' : `$${n.toLocaleString('es-CL')} + IVA / mes`)
 const lim = (n, unit) => (n == null ? `${unit} sin límite` : `${n} ${unit}`)
-const fmt = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' })
+const fmt = (d) => fmtDateCl(d)
 
 function Meter({ label, used, max }) {
   const pct = max == null ? 0 : Math.min(100, Math.round((used / Math.max(1, max)) * 100))
@@ -37,8 +39,9 @@ export default function Plan() {
   const [pay, setPay] = useState(null)
   const [paid, setPaid] = useState(0)
 
+  const [fail, setFail] = useState(false)
   const load = useCallback(() => {
-    supabase.rpc('company_plan', { p_company: company.id }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) })
+    supabase.rpc('company_plan', { p_company: company.id }).then(({ data, error }) => { if (error) setFail(true); else { setFail(false); setD(data) } }, () => setFail(true))
     supabase.rpc('my_report_usage', { p_company: company.id }).then(({ data }) => setRep(data || null), () => setRep(null))
   }, [company])
   useEffect(() => { load() }, [load])
@@ -51,7 +54,7 @@ export default function Plan() {
     setPick(''); setMsg(''); setToast('Solicitud enviada. Te contactaremos para activar el plan.')
   }
 
-  if (!d) return <Screen><TopBar back="/vitrina" title="Plan y uso" />{err ? <div className="px-6"><ErrorBox>{err}</ErrorBox></div> : <Spinner />}</Screen>
+  if (!d) return <Screen><TopBar back="/vitrina" title="Plan y uso" />{fail ? <div className="px-6"><LoadError what="tu plan" onRetry={() => { setFail(false); load() }} /></div> : <Spinner />}</Screen>
   const p = d.plan
   return (
     <Screen className="bg-[#FAF7F9]" wide>
@@ -80,7 +83,7 @@ export default function Plan() {
             {rep?.limit > 0 && <Meter label="Informes psicolaborales con IA del mes" used={rep.used} max={rep.limit} />}
             {p.disc_monthly > 0 && <span className="text-sm text-tinta-2">Reportes DISC con IA: hasta {p.disc_monthly} al mes. Enviar el test DISC no consume cupo.</span>}
             {p.promo_credits > 0 && <Meter label={`Destacados incluidos (${p.promo_days} días c/u)`} used={d.usage.promos || 0} max={p.promo_credits} />}
-            <p className="hint">Los números muestran lo usado este mes y el límite de tu plan. Las consultas de IA, los informes y los reportes DISC son cupos distintos y se renuevan el {new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })} (hora de Chile).</p>
+            <p className="hint">Los números muestran lo usado este mes y el límite de tu plan. Las consultas de IA, los informes y los reportes DISC son cupos distintos y se renuevan el {fmtDateCl(nextMonthStart(), { day: 'numeric', month: 'long' })} (hora de Chile).</p>
             <p className="hint">Cada uso de la IA queda registrado en el historial del candidato. Al llegar a un límite, VINKA te avisa y no se pierde nada.</p>
             <p className="hint">Destacar una vacante la muestra entre los primeros resultados para las personas a quienes calza; no cambia cómo se evalúa a nadie. {p.promo_credits > 0 ? 'Úsalos desde cada vacante en el Panel.' : 'Con plan Gratis puedes comprar destacados sueltos desde cada vacante.'}</p>
           </div>

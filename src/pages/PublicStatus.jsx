@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase, errMsg } from '../lib/supabase'
 import { fmtDayLong, fmtTime } from '../lib/dates'
 import { ErrorBox, Spinner, Svg } from '../components/ui'
+import { LoadError } from '../components/LoadError'
+import { useEmailChannel } from '../lib/emailChannel'
 
 // «Tu proceso»: página del postulante SIN cuenta. Con su enlace personal ve en qué etapa va, lo que tiene pendiente
 // (entrevista o carta oferta) y el resultado. Muestra lo justo: nombre de pila, empresa, cargo y etapa.
@@ -13,9 +15,14 @@ export default function PublicStatus() {
   const { token } = useParams()
   const [d, setD] = useState()
   const [err, setErr] = useState('')
+  const [tries, setTries] = useState(0)
+  const { real: mailReal } = useEmailChannel()
+  // Solo se promete correo cuando el correo llega de verdad; si no, se invita a volver a esta página
+  const notice = mailReal ? 'Te avisaremos por correo.' : 'Vuelve a esta página para ver las novedades (guárdala en tus favoritos).'
   useEffect(() => {
-    supabase.rpc('public_ext_status', { p_token: token }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setD(null) } else setD(data || null) })
-  }, [token])
+    setD(undefined)
+    supabase.rpc('public_ext_status', { p_token: token }).then(({ data, error }) => setD(error ? 'error' : data || null), () => setD('error'))
+  }, [token, tries])
   useEffect(() => { if (d?.company) document.title = `Tu proceso · ${d.company.display_name} · VINKA` }, [d])
 
   if (d === undefined) return <Spinner />
@@ -26,9 +33,9 @@ export default function PublicStatus() {
       <p className="mt-auto pt-6 text-center text-xs leading-relaxed text-tinta-suave">No necesitas crear una cuenta. Este enlace es personal: no lo compartas.<br />VINKA nunca te pedirá pagar para postular ni para ser contratado/a.</p>
     </div>
   )
+  if (d === 'error') return shell(<LoadError what="tu proceso" onRetry={() => setTries((t) => t + 1)} />)
   if (!d) return shell(
     <div className="card flex flex-col gap-2 p-5">
-      <ErrorBox>{err}</ErrorBox>
       <h1 className="text-[19px] font-bold">Este enlace no es válido</h1>
       <p className="text-sm text-tinta-2">Puede que la empresa lo haya cambiado. Escríbele para que te envíe el enlace actualizado.</p>
     </div>
@@ -74,13 +81,13 @@ export default function PublicStatus() {
     <div className="card flex flex-col gap-2 p-4">
       <span className="text-xs font-semibold uppercase tracking-wide text-rosa-texto">{iv.status === 'confirmada' ? 'Entrevista confirmada' : iv.status === 'pide_otro' ? 'Pediste otro horario' : 'Te propusieron una entrevista'}</span>
       {iv.status === 'pide_otro'
-        ? <span className="text-sm text-tinta-2">{co} te propondrá un nuevo horario. Te avisaremos por correo.</span>
+        ? <span className="text-sm text-tinta-2">{co} te propondrá un nuevo horario. {notice}</span>
         : <span className="text-[15px]"><b className="first-letter:uppercase">{fmtDayLong(iv.starts_at)}</b> a las {fmtTime(iv.starts_at)} · {iv.mode === 'online' ? 'por videollamada' : [iv.address, iv.comuna].filter(Boolean).join(', ') || 'presencial'}</span>}
       {iv.status !== 'pide_otro' && <Link to={iv.path} className={iv.status === 'propuesta' ? 'btn mt-1' : 'btn-sec mt-1'}>{iv.status === 'propuesta' ? 'Confirmar o pedir otro horario' : 'Ver detalles de la entrevista'}</Link>}
     </div>
   )
   else action = (
-    <div className="card p-4 text-sm leading-relaxed text-tinta-2">Por ahora no tienes nada pendiente. {co} está revisando las postulaciones; cuando avance tu proceso te avisaremos por correo.</div>
+    <div className="card p-4 text-sm leading-relaxed text-tinta-2">Por ahora no tienes nada pendiente. {co} está revisando las postulaciones; cuando avance tu proceso, lo verás aquí. {notice}</div>
   )
 
   return shell(<>

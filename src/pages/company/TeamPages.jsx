@@ -4,6 +4,7 @@ import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { PLANTILLAS_BASE, ROLES, TIPOS_PLANTILLA } from '../../lib/catalog'
 import { Avatar, Empty, ErrorBox, Field, Logo, Screen, Sheet, Spinner, Svg, Toast, TopBar } from '../../components/ui'
+import { LoadError } from '../../components/LoadError'
 import { AiAssist } from '../../components/AiAssist'
 import { usePresence } from '../../lib/presence'
 import { PresenceLine, WithDot } from '../../components/Presence'
@@ -193,15 +194,18 @@ export function JoinTeam() {
   const nav = useNavigate()
   const { session, profile, company, refresh, signOut, actsAs } = useAuth()
   const [inv, setInv] = useState(null)
+  const [tries, setTries] = useState(0)
   const [f, setF] = useState({ first_name: '', last_name: '', password: '', terms: false })
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(false)
   useEffect(() => {
-    supabase.rpc('get_member_invite', { p_token: token }).then(({ data }) => setInv(data?.[0] || false))
+    setInv(null)
+    supabase.rpc('get_member_invite', { p_token: token }).then(({ data, error }) => setInv(error ? 'error' : data?.[0] || false), () => setInv('error'))
     try { localStorage.setItem('vinka-team-invite', token) } catch { /* sin almacenamiento */ }
-  }, [token])
+  }, [token, tries])
   if (inv === null) return <Spinner />
+  if (inv === 'error') return <Screen><TopBar back="/" title="" /><div className="p-6"><LoadError what="tu invitación" onRetry={() => setTries((t) => t + 1)} /></div></Screen>
   if (inv === false) return <Screen><TopBar back="/" title="" /><div className="p-6"><Empty title="Invitación no disponible">El enlace no es válido o venció. Pide una nueva invitación.</Empty></div></Screen>
 
   const accept = async () => {

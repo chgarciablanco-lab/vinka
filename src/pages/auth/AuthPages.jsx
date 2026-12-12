@@ -11,7 +11,7 @@ export function PasswordInput({ value, onChange, autoComplete = 'current-passwor
     <>
       <div className="relative">
         <input className="input pr-14" type={show ? 'text' : 'password'} value={value} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
-        <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+        <button type="button" onClick={() => setShow(!show)} aria-label={show ? 'Ocultar contraseña' : 'Ver contraseña'} aria-pressed={show}
           className="absolute right-0.5 top-0.5 flex h-11 w-12 items-center justify-center text-xs font-semibold text-tinta-suave">{show ? 'Ocultar' : 'Ver'}</button>
       </div>
       {showRules && (

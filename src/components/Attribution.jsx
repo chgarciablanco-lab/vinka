@@ -62,9 +62,11 @@ export function AdvisorResults({ userId }) {
             <div><b className="font-display text-xl">{c.proposals_accepted}</b><span className="block text-[11px] text-tinta-3">Propuestas aceptadas</span></div>
           </div>
           {c.hires_pending > 0 && <p className="text-[12px] text-tinta-3">{c.hires_pending === 1 ? '1 contratación tiene' : `${c.hires_pending} contrataciones tienen`} aportes tuyos por confirmar o en revisión.</p>}
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-semibold text-rosa-texto">
-            <Link to="/oportunidades">Oportunidades</Link><Link to="/captaciones">Captaciones{c.captures_open ? ` (${c.captures_open})` : ''}</Link>
-            <Link to="/autorizaciones">Autorizaciones{c.authorizations ? ` (${c.authorizations})` : ''}</Link><Link to="/beneficios">Tus beneficios</Link>
+          {/* Enlaces con área táctil de al menos 44 px de alto (antes ~18 px y muy juntos) */}
+          <div className="flex flex-wrap gap-x-2 text-[13px] font-semibold text-rosa-texto">
+            {[['/oportunidades', 'Oportunidades'], ['/captaciones', `Captaciones${c.captures_open ? ` (${c.captures_open})` : ''}`], ['/autorizaciones', `Autorizaciones${c.authorizations ? ` (${c.authorizations})` : ''}`], ['/beneficios', 'Tus beneficios']].map(([to, l]) => (
+              <Link key={to} to={to} className="inline-flex min-h-11 items-center px-1">{l}</Link>
+            ))}
           </div>
           {c.items?.length > 0 && (
             <ul className="flex flex-col gap-1 text-[13px]">

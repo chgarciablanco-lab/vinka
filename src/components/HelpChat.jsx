@@ -88,7 +88,7 @@ export function HelpBubble() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Abrir asistente de ayuda"
+      <button type="button" onClick={() => setOpen(true)} aria-label="¿Dudas? Abrir asistente de ayuda"
         className="fixed bottom-4 right-3 z-30 flex h-12 w-12 items-center justify-center gap-2 rounded-full bg-morado text-sm font-semibold text-white shadow-[0_10px_24px_rgba(48,37,56,0.28)] sm:bottom-5 sm:right-4 sm:w-auto sm:px-4 print:hidden">
         <Svg name="chat" size={20} /><span className="hidden sm:inline">¿Dudas?</span>
       </button>

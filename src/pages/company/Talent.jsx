@@ -10,6 +10,7 @@ import { PresenceLine, WithDot } from '../../components/Presence'
 import { norm, parseQuery } from '../../lib/search'
 import { MeAvatar, VacTabs } from '../advisor/Hub'
 import { pl } from '../../lib/text'
+import { LoadError } from '../../components/LoadError'
 
 const STAGE_TXT = (s) => ({ guardado: 'Guardado', invitado: 'Invitado', postulante: 'Postuló' }[s] || colLabel(s))
 const ACTIVE = ['postulante', 'invitado', 'match', 'contacto', 'entrevista', 'oferta']
@@ -48,10 +49,14 @@ export default function Talent() {
   const [limit, setLimit] = useState(60)
   const canManage = ['owner', 'admin', 'recruiter'].includes(company?.member_role)
 
+  const [tries, setTries] = useState(0)
+  const [fail, setFail] = useState(false)
   useEffect(() => {
-    supabase.rpc('talent_pool', { p_company: company.id }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) })
+    setList(null); setFail(false)
+    // Falla del servidor ≠ banco vacío: se muestra el error con «Reintentar»
+    supabase.rpc('talent_pool', { p_company: company.id }).then(({ data, error }) => { if (error) setFail(true); else setList(data || []) }, () => setFail(true))
     supabase.from('jobs').select('id, title, status').eq('company_id', company.id).in('status', ['published', 'paused', 'pending', 'draft']).order('created_at', { ascending: false }).then(({ data }) => setJobs(data || []))
-  }, [company])
+  }, [company, tries])
   // la búsqueda escrita se guarda en la dirección (al volver de una ficha sigue ahí) sin recargar en cada tecla
   useEffect(() => { const t = setTimeout(() => { if (qInput !== f.q) set({ q: qInput.trim() ? qInput : '' }) }, 250); return () => clearTimeout(t) }, [qInput]) // eslint-disable-line
 
@@ -230,7 +235,7 @@ export default function Talent() {
             </div>
           )}
           <ErrorBox>{err}</ErrorBox>
-          {list == null ? <Spinner /> : list.length === 0 ? (
+          {fail ? <LoadError what="tu banco de talento" onRetry={() => setTries((t) => t + 1)} /> : list == null ? <Spinner /> : list.length === 0 ? (
             <Empty title="Tu banco de talento está vacío">Aquí aparecerán las personas que postulen, hagan match o importes desde otros portales.</Empty>
           ) : (
             <>
