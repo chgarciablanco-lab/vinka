@@ -3,7 +3,7 @@
 Generado con `node infra/simulador/inventario.cjs` (no editar a mano). Excluye VINKA Empleo solo en el sentido de que el
 simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan todas para que se sepa cuáles evitar.
 
-- Rutas: 96 · Funciones RPC usadas por la web: 232 · Tablas leídas directamente: 39 · Selectores `data-testid`: 23
+- Rutas: 97 · Funciones RPC usadas por la web: 232 · Tablas leídas directamente: 40 · Selectores `data-testid`: 24
 - Selectores estables: `data-testid` en kebab-case por área (`admin-privacy-item`, `load-error`, `sim-banner`). Para pedir uno nuevo, abrir un issue `necesita-gancho`.
 - Preferir selectores por rol y texto visible (getByRole, getByText) cuando no exista `data-testid`; los textos de la app están en español de Chile.
 
@@ -51,6 +51,7 @@ simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan 
 | `/denuncias` | WithNav | administración de VINKA |
 | `/sugerencias` | WithNav | administración de VINKA |
 | `/solicitudes-datos` | WithNav | administración de VINKA |
+| `/informes-simulacion` | WithNav | administración de VINKA |
 | `/cuenta` | WithNav | administración de VINKA |
 | `/admin` | Navigate | administración de VINKA |
 | `/avisos` | Notifications | administración de VINKA |
@@ -366,6 +367,7 @@ simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan 
 | `evaluations` | pages/company/CandidateDetail.jsx |
 | `external_applicants` | pages/company/Company.jsx, pages/company/ImportPages.jsx |
 | `feedback` | pages/Help.jsx |
+| `informes` | pages/admin/SimReports.jsx |
 | `jobs` | components/Network.jsx, components/Screening.jsx, pages/advisor/Hub.jsx, pages/community/Community.jsx, pages/company/Agenda.jsx, pages/company/CandidateDetail.jsx, pages/company/Company.jsx, pages/company/ImportPages.jsx, pages/company/Talent.jsx |
 | `logos` | components/OfferLetter.jsx, pages/company/Company.jsx |
 | `matches` | components/MatchWatcher.jsx, pages/candidate/Explore.jsx, pages/candidate/Interests.jsx, pages/company/Company.jsx |
@@ -413,6 +415,7 @@ simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan 
 | `privacy-loading` | pages/Account.jsx |
 | `privacy-notice` | components/StatusLink.jsx |
 | `sim-banner` | components/SimBanner.jsx |
+| `sim-reports` | pages/admin/SimReports.jsx |
 | `tus-datos` | pages/PublicStatus.jsx |
 | `video-consent` | pages/candidate/ProfileSteps.jsx |
 | `video-consent-pending` | pages/candidate/ProfileSteps.jsx |

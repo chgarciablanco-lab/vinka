@@ -42,7 +42,8 @@ create index if not exists journal_day on sim.journal (sim_day, status);
 -- Criterios de evaluación sobre 10 (los mismos todo el mes)
 create or replace function sim.criterios() returns text[] language sql immutable as $$
   select array['diseno_visual', 'facilidad_uso', 'experiencia_movil', 'experiencia_escritorio', 'funcionamiento_ats',
-               'experiencia_consultor', 'rendimiento', 'estabilidad', 'calidad_informes', 'potencial_comercial', 'evaluacion_general']
+               'experiencia_consultor', 'rendimiento', 'estabilidad', 'calidad_informes', 'potencial_comercial',
+               'seguridad_privacidad', 'competitividad', 'preparacion_lanzamiento', 'evaluacion_general']
 $$;
 
 create table if not exists sim.opinions (
@@ -152,7 +153,7 @@ language sql stable security definer set search_path = public as $$
     'informes', (select count(*) from assessment_reports, lim where created_at < hasta),
     'contrataciones', (select count(*) from external_applicants, lim where stage = 'contratado' and coalesce(stage_changed_at, created_at) < hasta),
     'suscripciones_demo', (select count(*) from payments, lim where kind = 'plan' and paid_at < hasta),
-    'acciones_dia', (select jsonb_object_agg(status, n) from (select status, count(*) n from sim.journal j, lim where j.started_at >= desde and j.started_at < hasta group by status) s)
+    'acciones_dia', coalesce((select jsonb_object_agg(status, n) from (select status, count(*) n from sim.journal j, lim where j.started_at >= desde and j.started_at < hasta group by status) s), '{}'::jsonb)
   ) from lim
 $$;
 
@@ -167,3 +168,67 @@ end $r$;
 -- Almacenamiento privado: sin políticas para anon/authenticated → solo la clave de servicio
 insert into storage.buckets (id, name, public, file_size_limit) values ('informes', 'informes', false, 20971520), ('evidencias', 'evidencias', false, 20971520)
 on conflict (id) do update set public = false;
+
+-- ═══ Cifras consolidadas de cada jornada (registro permanente) ═══
+-- Se congela una vez por jornada: cambios posteriores en los procesos no alteran la historia. Rehacerla exige p_rehacer
+-- y deja la versión anterior en «reemplazos».
+create table if not exists sim.daily_stats (
+  jornada date primary key,
+  datos jsonb not null,
+  cerrada_at timestamptz not null default now(),
+  reemplazos jsonb not null default '[]'
+);
+create or replace function public.sim_close_day(p_jornada date, p_rehacer boolean default false) returns jsonb
+language plpgsql security definer set search_path = sim, public as $$
+declare d jsonb := public.sim_metrics(p_jornada); prev sim.daily_stats;
+begin
+  select * into prev from sim.daily_stats where jornada = p_jornada for update;
+  if prev.jornada is not null and not p_rehacer then return prev.datos || jsonb_build_object('ya_cerrada', true); end if;
+  insert into sim.daily_stats (jornada, datos) values (p_jornada, d)
+  on conflict (jornada) do update set datos = excluded.datos, cerrada_at = now(),
+    reemplazos = sim.daily_stats.reemplazos || jsonb_build_array(jsonb_build_object('datos', prev.datos, 'cerrada_at', prev.cerrada_at));
+  return d;
+end $$;
+create or replace function public.sim_daily_stats(p_desde date, p_hasta date) returns jsonb
+language sql stable security definer set search_path = sim, public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('jornada', jornada, 'datos', datos, 'cerrada_at', cerrada_at) order by jornada), '[]')
+  from sim.daily_stats where jornada between p_desde and p_hasta
+$$;
+
+-- ═══ Avisos al celular solo a dispositivos autorizados por Christian ═══
+-- Ninguna suscripción de avisos se guarda si su usuario no está en sim.push_allowlist (los usuarios ficticios nunca reciben
+-- avisos reales). Christian autoriza un dispositivo iniciando sesión con su cuenta de administración del simulador.
+create table if not exists sim.push_allowlist (user_id uuid primary key, nota text not null default '', created_at timestamptz not null default now());
+insert into sim.push_allowlist (user_id, nota)
+select id, 'Cuenta de administración de Christian' from auth.users where email = 'christian.admin@example.com'
+on conflict do nothing;
+create or replace function sim.push_guard() returns trigger language plpgsql security definer set search_path = sim, public as $$
+begin
+  if not exists (select 1 from sim.push_allowlist where user_id = new.user_id) then return null; end if;
+  return new;
+end $$;
+drop trigger if exists sim_push_guard on public.push_subscriptions;
+create trigger sim_push_guard before insert or update on public.push_subscriptions for each row execute function sim.push_guard();
+delete from public.push_subscriptions p where not exists (select 1 from sim.push_allowlist a where a.user_id = p.user_id);
+
+-- Aviso del informe diario: solo a los usuarios autorizados; abre la pantalla privada de informes del simulador
+create or replace function public.sim_notify_report(p_jornada date, p_titulo text default null) returns int
+language plpgsql security definer set search_path = sim, public as $$
+declare n int;
+begin
+  perform notify_users(array(select user_id from sim.push_allowlist), 'admin_report', coalesce(p_titulo, 'Informe del simulador listo'),
+    'Jornada del ' || to_char(p_jornada, 'DD-MM-YYYY') || '. Toca para abrir el PDF.', '/informes-simulacion', false);
+  get diagnostics n = row_count; return n;
+end $$;
+
+-- Lectura privada de informes y evidencias: solo administración de VINKA dentro del simulador (para la pantalla de informes)
+drop policy if exists "sim: administración lee informes" on storage.objects;
+create policy "sim: administración lee informes" on storage.objects for select to authenticated
+  using (bucket_id in ('informes', 'evidencias') and public.is_admin());
+
+do $r$ declare f text; begin
+  foreach f in array array['sim_close_day(date,boolean)', 'sim_daily_stats(date,date)', 'sim_notify_report(date,text)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+end $r$;
