@@ -33,8 +33,9 @@ begin
   perform pg_temp.anon(); j := public_ext_status(st);
   out := out || E'\n2 el enlace muestra nombre de pila, empresa, cargo y etapa (Entrevista, paso 3): '
     || (j->>'first_name' = 'Ana' and j->'company'->>'display_name' = 'Of SpA' and j->>'job_title' = 'Bodeguero/a' and j->>'stage' = 'entrevista' and (j->>'step')::int = 3);
-  out := out || E'\n3 no muestra correo, teléfono, apellido, fuente, notas ni identificadores internos: '
-    || (j::text not like '%ana@of.test%' and j::text not like '%1111%' and j::text not like '%Externa%' and j::text not like '%Importación%'
+  -- La fuente sí se informa: la Ley 21.719 (art. 14 ter j) pide decirle a la persona de dónde se obtuvieron sus datos
+  out := out || E'\n3 no muestra correo, teléfono, apellido, notas ni identificadores internos; sí la fuente de los datos: '
+    || (j::text not like '%ana@of.test%' and j::text not like '%1111%' and j::text not like '%Externa%' and j->>'source' = 'Importación'
         and j::text not like '%SECRETA%' and j::text not like '%' || ext::text || '%' and j::text not like '%' || co::text || '%');
 
   -- 4) Enlace inventado: nada; y las tablas siguen cerradas sin sesión

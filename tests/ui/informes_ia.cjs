@@ -44,13 +44,13 @@ async function ctxFor(b, rpc, calls) {
     report: { id: 'r2', version: 1, status: 'final', sections: { ...sections, veredicto: 'recomendado' }, finalized_at: new Date().toISOString(), finalized_by_name: 'Olga D.' } }
   const detail = () => ({ id: EV, title: 'Subadministrador', client_name: 'Alemán Experto', job_id: null, status: 'abierta', company_id: CO, company: 'Consultora Sur', job_profile: 'Apoyar al administrador del local.', can_manage: true, usage,
     shared_files: [{ id: 'f0', kind: 'perfil', name: 'perfil.pdf', path: `${EV}/perfil.pdf`, size: 90000 }],
-    candidates: [{ id: C1, full_name: 'Andrea Pérez', email: 'andrea@prueba.cl', candidate_id: null, consent_at: consent, consent_by: consent ? 'Olga D.' : null,
+    candidates: [{ id: C1, full_name: 'Andrea Pérez', email: 'andrea@prueba.cl', candidate_id: null, consent_at: consent, consent_by: consent ? 'Olga D.' : null, consent_method: consent ? 'declarado' : null, consent_note: consent ? 'Firmó autorización en papel el 10-12' : null,
       files: [{ id: 'f1', kind: 'transcripcion', name: 'entrevista.docx', path: `${EV}/e.docx`, size: 40000, has_text: true }, { id: 'f2', kind: 'test', name: 'disc.pdf', path: `${EV}/disc.pdf`, size: 30000, has_text: false }], report }, other], comparison })
   const calls = []
   const ctx = await ctxFor(b, {
     my_companies: [{ company_id: CO, role: 'owner', inherited: false, companies: company }], company_plan: { plan: { id: 'pyme' }, status: 'active', usage: {} },
     eval_list: [{ id: EV, title: 'Subadministrador', client_name: 'Alemán Experto', job_id: null, status: 'abierta', company_id: CO, company: 'Consultora Sur', created_at: new Date().toISOString(), can_manage: true, candidates: 1, finals: 0 }],
-    my_report_usage: usage, eval_detail: () => detail(), eval_set_consent: () => { consent = new Date().toISOString(); return null },
+    my_report_usage: usage, eval_detail: () => detail(), eval_set_consent: () => { consent = new Date().toISOString(); return null }, eval_consent_link: { token: 'tok-autorizacion-123', expires_at: new Date(Date.now() + 14 * 864e5).toISOString() },
     eval_add_file: 'f9', eval_report_save: null, eval_report_finalize: null, eval_compare_save: null, eval_compare_finalize: null,
   }, calls)
   const p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message))
@@ -69,8 +69,14 @@ async function ctxFor(b, rpc, calls) {
   await p.getByPlaceholder(/Pega aquí la transcripción/).fill('Referencia de Rosa Díaz, directora de operaciones: la recomienda y destaca su orden.')
   await p.getByRole('button', { name: 'Guardar texto' }).click(); await p.waitForTimeout(400)
   out.push('pegar texto llama a la base: ' + calls.some((c) => c.startsWith('eval_add_file') && c.includes('Rosa D')))
-  await p.getByRole('checkbox').first().check(); await p.waitForTimeout(500)
-  out.push('autorización registrada: ' + (calls.some((c) => c.startsWith('eval_set_consent')) && /Autorización de la persona registrada/.test(await p.locator('body').innerText())))
+  // Ley 21.719: la autorización la da la persona por enlace o el equipo la declara con constancia de cómo la obtuvo
+  await p.getByRole('button', { name: 'Pedir autorización' }).click(); await p.waitForTimeout(400)
+  out.push('pedir autorización entrega un enlace para la persona: ' + (calls.some((c) => c.startsWith('eval_consent_link')) && /\/autorizacion\/tok-autorizacion-123/.test(await p.locator('body').innerText())))
+  await p.reload({ waitUntil: 'networkidle' }); await p.waitForTimeout(600)
+  await p.getByRole('button', { name: 'Ya la tengo por escrito' }).click()
+  await p.getByPlaceholder(/firmó autorización en papel/).fill('Firmó autorización en papel el 10-12')
+  await p.getByRole('button', { name: 'Registrar' }).click(); await p.waitForTimeout(500)
+  out.push('autorización registrada con constancia: ' + (calls.some((c) => c.startsWith('eval_set_consent') && c.includes('Firmó autorización')) && /Autorización declarada por/.test(await p.locator('body').innerText())))
   report = { id: 'r1', version: 1, status: 'borrador', sections, model: 'claude-sonnet-5-5', created_at: new Date().toISOString() }
   await p.getByRole('button', { name: /Generar informe con IA/ }).click(); await p.waitForTimeout(1200)
   t = await p.locator('body').innerText()

@@ -3,7 +3,7 @@
 const { execFileSync } = require('child_process')
 const path = require('path')
 const { failures } = require('./_eval.cjs')
-const tests = ['elegir_asesor', 'asignacion_consentimiento', 'valoraciones_y_contratacion', 'pago_demo', 'corregir_nombre', 'mi_cuenta', 'asesor_inicio_y_busqueda', 'pantallas_y_accesibilidad', 'carga_conexion_lenta', 'colaboracion_asesores', 'informes_ia', 'test_disc', 'primeros_pasos', 'portadas', 'direcciones', 'tutoriales', 'auditoria', 'direcciones_admin', 'entrevista_sin_cuenta', 'oferta_sin_cuenta', 'ficha_pestanas', 'proceso_sin_cuenta', 'auditoria_1012', 'auditoria_1112']
+const tests = ['elegir_asesor', 'asignacion_consentimiento', 'valoraciones_y_contratacion', 'pago_demo', 'corregir_nombre', 'mi_cuenta', 'asesor_inicio_y_busqueda', 'pantallas_y_accesibilidad', 'carga_conexion_lenta', 'colaboracion_asesores', 'informes_ia', 'test_disc', 'primeros_pasos', 'portadas', 'direcciones', 'tutoriales', 'auditoria', 'direcciones_admin', 'entrevista_sin_cuenta', 'oferta_sin_cuenta', 'ficha_pestanas', 'proceso_sin_cuenta', 'auditoria_1012', 'auditoria_1112', 'ley_21719']
 // Con nombres como argumentos corre solo esas (así lo usa el CI): node tests/ui/run.cjs auditoria_1012 proceso_sin_cuenta
 const only = process.argv.slice(2)
 let fails = 0

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { LEGAL_VERSION } from '../../lib/legal'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase, errMsg } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
@@ -223,7 +224,7 @@ export function JoinTeam() {
     if (!f.terms) return setErr('Debes aceptar los términos y la política de privacidad.')
     setBusy(true)
     const { data, error } = await supabase.auth.signUp({ email: inv.email, password: f.password, options: {
-      emailRedirectTo: location.origin, data: { role: 'company', first_name: f.first_name.trim(), last_name: f.last_name.trim(), terms_accepted: true, team_invite: token } } })
+      emailRedirectTo: location.origin, data: { role: 'company', first_name: f.first_name.trim(), last_name: f.last_name.trim(), terms_accepted: true, terms_version: LEGAL_VERSION, team_invite: token } } })
     setBusy(false)
     if (error) return setErr(errMsg(error))
     if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) return setErr('Este correo ya tiene una cuenta en VINKA. Ingresa con ella y vuelve a abrir el enlace de la invitación.')

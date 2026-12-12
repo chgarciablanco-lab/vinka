@@ -294,6 +294,11 @@ export default function Pipeline() {
             </span>
           </label>
         )}
+        {(ko > 0 || d.cards.some((c) => c.fit != null)) && (
+          <p className="mt-1.5 text-[11px] leading-snug text-tinta-3" data-testid="ai-note">
+            El «IA %» y «No cumple filtro» son apoyos: no descartan a nadie. Revisa cada perfil antes de decidir; la persona puede pedir una explicación y una revisión humana.
+          </p>
+        )}
       </div>
       <ErrorBox>{err}</ErrorBox>
 

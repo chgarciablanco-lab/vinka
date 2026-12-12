@@ -64,7 +64,7 @@ begin
   out := out || E'\n5 sin consentimiento no se genera: ' || ok;
 
   -- 6) Con consentimiento: reserva cupo y entrega perfil + archivos de la persona (no los de otra persona)
-  perform pg_temp.act(r); perform eval_set_consent(c1); c2 := eval_add_candidate(ev, 'Otra Persona', '');
+  perform pg_temp.act(r); perform eval_set_consent(c1, 'Firmó autorización en papel (prueba)'); c2 := eval_add_candidate(ev, 'Otra Persona', '');
   perform eval_add_file(ev, c2, 'cv', 'Texto', null, '', 0, 'CV de otra persona que no debe mezclarse con la primera.');
   perform pg_temp.root(); d := eval_ai_begin(r, c1, 'informe');
   out := out || E'\n6 entrega perfil y solo los archivos de esa persona: ' || ((d->'evaluation'->>'job_profile') = 'Perfil del cargo de prueba'
@@ -96,7 +96,7 @@ begin
 
   -- 11) Cliente de la consultora ve los informes cerrados de su empresa; colaborador, postulante y otra empresa no ven nada
   perform pg_temp.act(o); -- evaluación de la vacante (empresa cliente)
-  d := eval_for_applicant(job, cand); c2 := (d->>'assessment_candidate_id')::uuid; perform eval_set_consent(c2);
+  d := eval_for_applicant(job, cand); c2 := (d->>'assessment_candidate_id')::uuid; perform eval_set_consent(c2, 'Firmó autorización en papel (prueba)');
   perform eval_add_file(ev2, c2, 'transcripcion', 'Entrevista', null, '', 0, 'Entrevista de la postulante con datos de su experiencia en restaurantes.');
   perform pg_temp.root(); perform eval_ai_store(o, c2, '{"veredicto":"recomendado"}'::jsonb, 'm', 1, 1, 0); select id into rep from assessment_reports where assessment_candidate_id = c2;
   perform pg_temp.act(o); perform eval_report_finalize(rep, true);

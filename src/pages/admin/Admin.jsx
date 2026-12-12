@@ -1111,13 +1111,70 @@ function Staff() {
   )
 }
 
-const TITLES = { community: 'Comunidad de asesores', staff: 'Equipo VINKA', companyusers: 'Usuarios de empresas', promos: 'Destacados', business: 'Negocio y planes', advisory: 'Asesorías', candidates: 'Postulantes', advisors: 'Asesores', pending: 'Empresas por verificar', all: 'Todas las empresas', reports: 'Denuncias', feedback: 'Errores y sugerencias' }
+const TITLES = { community: 'Comunidad de asesores', staff: 'Equipo VINKA', companyusers: 'Usuarios de empresas', promos: 'Destacados', business: 'Negocio y planes', advisory: 'Asesorías', candidates: 'Postulantes', advisors: 'Asesores', pending: 'Empresas por verificar', all: 'Todas las empresas', reports: 'Denuncias', feedback: 'Errores y sugerencias', privacy: 'Solicitudes de datos personales' }
 
 const FB_KIND = { error: ['Error', 'bg-[#FEF3F2] text-[#912018]'], mejora: ['Mejora', 'bg-[#EAF6EF] text-[#134A2B]'], consulta: ['Consulta', 'bg-[#E7F1FB] text-[#1F4E86]'] }
 const FB_ST = [['nuevo', 'Nuevo'], ['revisando', 'En revisión'], ['resuelto', 'Resuelto'], ['descartado', 'Descartado']]
 const ROLE_TXT = { candidate: 'Postulante', company: 'Empresa', advisor: 'Asesor/a', admin: 'Administración' }
 
 /** Errores y sugerencias que envían los usuarios (formulario o asistente) */
+/* Solicitudes de derechos sobre datos personales (Ley 21.719): plazo legal visible y respuesta registrada */
+const PR_KINDS = { acceso: 'Acceso', rectificacion: 'Rectificación', supresion: 'Supresión', oposicion: 'Oposición', portabilidad: 'Portabilidad', bloqueo: 'Bloqueo temporal', revision_humana: 'Revisión humana', retiro_consentimiento: 'Retiro de autorización', otro: 'Otra' }
+const PR_STATUS = [['recibida', 'Recibida'], ['en_curso', 'En revisión'], ['resuelta', 'Respondida'], ['rechazada', 'No procede']]
+function PrivacyRequests() {
+  const [list, setList] = useState(null)
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState(null)
+  const [resp, setResp] = useState('')
+  const load = useCallback(() => { supabase.rpc('admin_privacy_requests').then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) }) }, [])
+  useEffect(() => { load() }, [load])
+  const set = async (r, status) => {
+    setErr('')
+    const { error } = await supabase.rpc('admin_privacy_request_update', { p_id: r.id, p_status: status, p_response: resp })
+    if (error) return setErr(errMsg(error))
+    setOpen(null); setResp(''); load()
+  }
+  if (!list) return err ? <ErrorBox>{err}</ErrorBox> : <Spinner />
+  const openList = list.filter((r) => ['recibida', 'en_curso'].includes(r.status))
+  const late = openList.filter((r) => new Date(r.due_at) < new Date()).length
+  const day = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
+  return (
+    <div className="flex flex-col gap-3" data-testid="admin-privacy">
+      <div className="grid grid-cols-3 gap-2">
+        {[['Abiertas', openList.length], ['Vencidas', late], ['Respondidas', list.length - openList.length]].map(([l, v]) => (
+          <div key={l} className="card flex flex-col gap-0.5 p-3"><span className="text-xs text-tinta-3">{l}</span><span className={`font-display text-[20px] font-bold ${l === 'Vencidas' && v > 0 ? 'text-[#B42318]' : ''}`}>{v}</span></div>
+        ))}
+      </div>
+      <p className="text-[12px] leading-snug text-tinta-3">Plazo legal: 30 días corridos (prorrogables una vez avisando) y 2 días hábiles para el bloqueo temporal. Si la persona no tiene cuenta, la empresa es responsable de sus datos: coordina con ella la respuesta.</p>
+      <ErrorBox>{err}</ErrorBox>
+      {list.length === 0 ? <Empty title="Sin solicitudes">Cuando alguien pida algo sobre sus datos personales aparecerá aquí.</Empty> : list.map((r) => {
+        const isOpen = ['recibida', 'en_curso'].includes(r.status), overdue = isOpen && new Date(r.due_at) < new Date()
+        return (
+          <div key={r.id} className="card flex flex-col gap-1.5 p-4 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <span className="flex flex-col"><b>{PR_KINDS[r.kind] || r.kind} · {r.name || 'Sin nombre'}</b><span className="text-xs text-tinta-3">{r.email}{r.account ? ' · con cuenta' : ` · sin cuenta${r.company ? ` · ${r.company}` : ''}`}</span></span>
+              <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${overdue ? 'bg-[#FEF3F2] text-[#B42318]' : isOpen ? 'bg-[#FFF4E0] text-[#7A4100]' : 'bg-[#EAF6EF] text-[#134A2B]'}`}>{isOpen ? `${overdue ? 'Venció' : 'Vence'} el ${day(r.due_at)}` : (PR_STATUS.find(([k]) => k === r.status) || [])[1]}</span>
+            </div>
+            {r.detail && <p className="whitespace-pre-line text-tinta-2">{r.detail}</p>}
+            <span className="text-xs text-tinta-suave">Recibida el {day(r.created_at)}{r.resolved_at ? ` · respondida el ${day(r.resolved_at)} por ${r.resolved_by || '—'}` : ''}</span>
+            {r.response && !isOpen && <p className="rounded-lg bg-[#FAF6F8] p-2 text-[13px] text-tinta-2">{r.response}</p>}
+            {isOpen && (open === r.id ? (
+              <div className="flex flex-col gap-2">
+                <textarea className="textarea h-24" maxLength={3000} value={resp} onChange={(e) => setResp(e.target.value)} placeholder="Qué se hizo o por qué no procede (con la causa legal). Esta respuesta la ve la persona." />
+                <div className="grid grid-cols-3 gap-2">
+                  <button className="btn-sm h-10 border border-linea bg-white" onClick={() => set(r, 'en_curso')}>En revisión</button>
+                  <button className="btn-sm h-10 border border-linea bg-white" onClick={() => set(r, 'rechazada')}>No procede</button>
+                  <button className="btn-sm h-10 bg-morado text-white" onClick={() => set(r, 'resuelta')}>Responder</button>
+                </div>
+              </div>
+            ) : <button className="btn-sm h-10 self-start border border-linea bg-white px-3" onClick={() => { setOpen(r.id); setResp(r.response || '') }}>Gestionar</button>)}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function Feedback() {
   const [list, setList] = useState(null)
   const [err, setErr] = useState('')
@@ -1255,12 +1312,12 @@ export default function Admin({ section }) {
       {section ? <div className="safe-t px-5 pb-3 pt-2 lg:px-8 lg:pt-6"><h1 className="text-[22px] font-bold">{TITLES[tab]}</h1></div> : <TopBar back="/" title="Administración" />}
       <div className={`flex flex-col gap-3 px-5 lg:px-8 ${section ? 'pb-28 lg:pb-10' : 'pb-10'}`}>
         <div className={`flex flex-wrap gap-1.5 ${section ? 'hidden' : ''}`}>
-          {[['business', 'Negocio y planes'], ['promos', 'Destacados'], ['advisory', 'Asesorías'], ['candidates', 'Postulantes'], ['advisors', 'Asesores'], ['pending', 'Por verificar'], ['all', 'Todas'], ['reports', 'Denuncias']].map(([k, l]) => (
+          {[['business', 'Negocio y planes'], ['promos', 'Destacados'], ['advisory', 'Asesorías'], ['candidates', 'Postulantes'], ['advisors', 'Asesores'], ['pending', 'Por verificar'], ['all', 'Todas'], ['reports', 'Denuncias'], ['privacy', 'Datos personales']].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`h-10 rounded-full border px-3 text-[13px] font-semibold ${tab === k ? 'border-morado bg-morado text-white' : 'border-linea bg-white'}`}>{l}</button>
           ))}
         </div>
         <ErrorBox>{err}</ErrorBox>
-        {tab === 'business' ? <Business /> : tab === 'feedback' ? <Feedback /> : tab === 'promos' ? (myLevel && myLevel !== 'total' ? <Empty title="Solo administración total">Los destacados involucran pagos y precios. Pídele acceso a un administrador total.</Empty> : <Promos />) : tab === 'advisory' ? <Advisory /> : tab === 'candidates' ? <Candidates /> : tab === 'companyusers' ? <CompanyUsers /> : tab === 'staff' ? <Staff /> : tab === 'advisors' ? <Advisors /> : tab === 'community' ? <CommunityFeed admin /> : companies == null ? <Spinner /> : tab === 'reports' ? (
+        {tab === 'business' ? <Business /> : tab === 'feedback' ? <Feedback /> : tab === 'privacy' ? <PrivacyRequests /> : tab === 'promos' ? (myLevel && myLevel !== 'total' ? <Empty title="Solo administración total">Los destacados involucran pagos y precios. Pídele acceso a un administrador total.</Empty> : <Promos />) : tab === 'advisory' ? <Advisory /> : tab === 'candidates' ? <Candidates /> : tab === 'companyusers' ? <CompanyUsers /> : tab === 'staff' ? <Staff /> : tab === 'advisors' ? <Advisors /> : tab === 'community' ? <CommunityFeed admin /> : companies == null ? <Spinner /> : tab === 'reports' ? (
           reports.length === 0 ? <Empty title="Sin denuncias">Todo tranquilo.</Empty> : reports.map((r) => (
             <div key={r.id} className="card flex flex-col gap-2 p-3.5 text-sm">
               <span className="text-xs text-tinta-suave">{new Date(r.created_at).toLocaleString('es-CL')} · {r.status === 'open' ? 'Abierta' : 'Revisada'}</span>

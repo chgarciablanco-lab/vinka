@@ -165,7 +165,7 @@ export function PublicJob() {
           <label className="sr-only" aria-hidden="true">No completar<input tabIndex={-1} autoComplete="off" value={f.hp} onChange={(e) => setF({ ...f, hp: e.target.value })} /></label>
           <label className="flex items-start gap-2.5 text-sm leading-snug text-tinta-2">
             <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-rosa-accion" checked={f.consent} onChange={(e) => setF({ ...f, consent: e.target.checked })} />
-            <span>Acepto que {c.display_name} y VINKA usen estos datos solo para este proceso de selección, según la <Link to="/legal/privacidad" className="underline">política de privacidad</Link>. Se eliminan a los 12 meses si no sigo en el proceso.</span>
+            <span>Acepto que {c.display_name}, responsable de estos datos, los use con VINKA solo para este proceso de selección, según la <Link to="/legal/privacidad" className="underline">política de privacidad</Link>. Se eliminan 12 meses después de mi última etapa, y puedo pedir verlos, corregirlos o borrarlos.</span>
           </label>
           <ErrorBox>{err}</ErrorBox>
           <button className="btn" disabled={busy}>{busy ? 'Enviando…' : 'Enviar postulación'}</button>

@@ -106,7 +106,7 @@ export function StepWork({ onDone, edit }) {
           <Field label="Región"><select className="input" value={f.region} onChange={(e) => setF({ ...f, region: e.target.value })}><option value="">Selecciona</option>{REGIONES.map((r) => <option key={r}>{r}</option>)}</select></Field>
           <Field label="Comuna"><input className="input" value={f.comuna} onChange={(e) => setF({ ...f, comuna: e.target.value })} /></Field>
         </div>
-        <Field label="Renta líquida esperada (CLP)" hint="Se usa para sugerirte vacantes compatibles. Las empresas no ven el monto exacto: solo un rango (por ejemplo, entre $500 y $600 mil).">
+        <Field label="Renta líquida esperada (CLP, opcional)" hint="Se usa para sugerirte vacantes compatibles. Las empresas no ven el monto exacto: solo un rango (por ejemplo, entre $500 y $600 mil).">
           <input className="input" inputMode="numeric" placeholder="$ 800.000" value={f.salary} onChange={(e) => setF({ ...f, salary: clp(parseCLP(e.target.value)) })} />
         </Field>
         <ErrorBox>{err}</ErrorBox>
@@ -199,6 +199,8 @@ export function StepIntro({ onDone, edit }) {
   const [q, setQ] = useState(0)
   const [videoUrl, setVideoUrl] = useState('')
   const [videoPath, setVideoPath] = useState(candidate?.video_path || null)
+  // Ley 21.719: el video muestra rostro y voz; se publica solo con autorización expresa (casilla separada, sin marcar)
+  const [consent, setConsent] = useState(!!candidate?.video_consent_at)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const fileRef = useRef()
@@ -221,6 +223,7 @@ export function StepIntro({ onDone, edit }) {
     const file = e.target.files?.[0]; e.target.value = ''
     if (!file) return
     setErr('')
+    if (!consent) return setErr('Para publicar tu video, marca la casilla de autorización.')
     if (!/^video\/(mp4|quicktime|webm)$/.test(file.type)) return setErr('Formato no compatible. Usa MP4, MOV o WEBM.')
     if (file.size > 25 * 1024 * 1024) return setErr('El video pesa más de 25 MB. Graba uno más corto o en menor calidad.')
     const d = await duration(file)
@@ -231,7 +234,7 @@ export function StepIntro({ onDone, edit }) {
     const { error } = await supabase.storage.from('videos').upload(path, file, { contentType: file.type })
     if (error) { setBusy(false); return setErr(errMsg(error)) }
     // Primero se guarda el video nuevo en el perfil; recién después se borra el anterior (si falla, se borra el nuevo y queda el anterior)
-    try { await saveCandidate(user.id, { video_path: path }) } catch (e2) {
+    try { await saveCandidate(user.id, { video_path: path, video_consent_at: new Date().toISOString() }) } catch (e2) {
       await supabase.storage.from('videos').remove([path])
       setBusy(false); return setErr(errMsg(e2))
     }
@@ -256,6 +259,12 @@ export function StepIntro({ onDone, edit }) {
     await deleteFile(path)
     setBusy(false)
   }
+  const authorize = async () => {
+    setErr(''); setBusy(true)
+    try { await saveCandidate(user.id, { video_consent_at: new Date().toISOString() }); setConsent(true); refresh() } catch (e) { setErr(errMsg(e)) }
+    setBusy(false)
+  }
+  const needsConsent = !!videoPath && !!candidate && 'video_consent_at' in candidate && !candidate.video_consent_at
   const retryDelete = async () => { setErr(''); setBusy(true); if (await deleteFile(pendingFile)) setErr(''); setBusy(false) }
 
   const submit = async (skip) => {
@@ -292,9 +301,20 @@ export function StepIntro({ onDone, edit }) {
                 <span className="text-sm leading-relaxed">Graba hasta 15 segundos con la cámara de tu teléfono. Podrás revisarlo, repetirlo o borrarlo.</span>
               </div>
             )}
+            {needsConsent ? (
+              <div className="flex flex-col gap-2 rounded-xl border border-[#F0DDA0] bg-[#FFF9E8] p-3 text-[13px] leading-snug text-[#5C3E00]" data-testid="video-consent-pending">
+                <span><b>Tu video no se muestra a empresas</b> hasta que lo autorices. Muestra tu rostro y tu voz, por eso la ley pide tu autorización expresa.</span>
+                <button className="btn-sm h-10 bg-morado text-white" disabled={busy} onClick={authorize}>Autorizo mostrar mi video</button>
+              </div>
+            ) : !videoPath && (
+              <label className="flex items-start gap-2.5 text-[13px] leading-snug text-tinta-2">
+                <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#D02E72]" checked={consent} onChange={(e) => setConsent(e.target.checked)} data-testid="video-consent" />
+                <span>Autorizo a VINKA a guardar mi video y mostrarlo a las empresas que puedan ver mi presentación. Sé que muestra mi rostro y mi voz, y que puedo borrarlo cuando quiera.</span>
+              </label>
+            )}
             <input ref={fileRef} type="file" accept="video/mp4,video/quicktime,video/webm" capture="user" className="hidden" onChange={onFile} />
             <div className="grid grid-cols-2 gap-2">
-              <button className="btn-sm bg-morado text-white" disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'Subiendo…' : videoPath ? 'Repetir' : 'Grabar o subir'}</button>
+              <button className="btn-sm bg-morado text-white" disabled={busy || (!consent && !videoPath)} onClick={() => fileRef.current?.click()}>{busy ? 'Subiendo…' : videoPath ? 'Repetir' : 'Grabar o subir'}</button>
               <button className="btn-sm border border-linea bg-white" disabled={!videoPath || busy} onClick={removeVideo}>Borrar video</button>
             </div>
             {pendingFile && <button className="btn-sm border border-[#E4A8A1] bg-white text-[#7A1E14]" disabled={busy} onClick={retryDelete}>Reintentar borrado</button>}

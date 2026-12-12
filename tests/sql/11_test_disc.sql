@@ -26,7 +26,7 @@ begin
 
   -- 1) Crear el enlace: exige autorización de la persona y que gestione la evaluación
   begin perform disc_create(c1); ok := false; exception when others then ok := sqlerrm like 'Primero confirma%'; end;
-  perform eval_set_consent(c1); perform eval_set_consent(c2);
+  perform eval_set_consent(c1, 'Firmó autorización en papel (prueba)'); perform eval_set_consent(c2, 'Firmó autorización en papel (prueba)');
   perform pg_temp.act(v); begin perform disc_create(c1); ok := ok and false; exception when others then null; end;
   perform pg_temp.act(s); begin perform disc_create(c1); ok := ok and false; exception when others then null; end;
   perform pg_temp.act(r); d := disc_create(c1); tid := (d->>'id')::uuid; tok := d->>'token';

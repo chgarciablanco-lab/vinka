@@ -5,6 +5,7 @@ import { fmtDayLong, fmtTime } from '../lib/dates'
 import { ErrorBox, Spinner, Svg } from '../components/ui'
 import { LoadError } from '../components/LoadError'
 import { useEmailChannel } from '../lib/emailChannel'
+import { PrivacyRequestForm } from '../components/PrivacyRequest'
 
 // «Tu proceso»: página del postulante SIN cuenta. Con su enlace personal ve en qué etapa va, lo que tiene pendiente
 // (entrevista o carta oferta) y el resultado. Muestra lo justo: nombre de pila, empresa, cargo y etapa.
@@ -117,5 +118,27 @@ export default function PublicStatus() {
         )
       })}
     </ol>
+    <TusDatos token={token} co={co} source={d.source} />
   </>)
+}
+
+// Aviso de privacidad y canal de derechos para quien no tiene cuenta (Ley 21.719: deber de información y fuente de los datos)
+function TusDatos({ token, co, source }) {
+  const [open, setOpen] = useState(false)
+  const generic = !source || ['Importación', 'Otro portal', 'Otro'].includes(source)
+  const origin = source === 'Página de empleos' ? 'cuando postulaste en su página de empleos' : source === 'VINKA' ? 'cuando postulaste en VINKA'
+    : generic ? 'desde otro portal o canal de empleo donde postulaste' : `desde ${source}, donde postulaste`
+  const send = async (kind, detail) => {
+    const { data, error } = await supabase.rpc('public_privacy_request', { p_token: token, p_kind: kind, p_detail: detail })
+    if (error) throw new Error(errMsg(error))
+    return data
+  }
+  return (
+    <section className="card flex flex-col gap-2 p-4 text-[13px] leading-relaxed text-tinta-2" aria-label="Tus datos personales" data-testid="tus-datos">
+      <b className="text-[14px] text-tinta">Tus datos personales</b>
+      <span>{co} es responsable de tus datos para este proceso de selección y usa VINKA como plataforma. Los obtuvo {origin}. Se eliminan 12 meses después de tu última etapa si no creas una cuenta.</span>
+      <span>Puedes pedir verlos, corregirlos o borrarlos, u oponerte a su uso. Es gratis. <Link to="/legal/privacidad" className="font-semibold text-rosa-texto underline">Política de privacidad</Link></span>
+      {open ? <PrivacyRequestForm onSend={send} /> : <button className="btn-sec h-11 text-sm" onClick={() => setOpen(true)}>Hacer una solicitud sobre mis datos</button>}
+    </section>
+  )
 }

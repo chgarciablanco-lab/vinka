@@ -276,7 +276,7 @@ Deno.serve(async (req) => {
         rows([['Vacante', job], ['Empresa', company], ['Lugar', (e as any).jobs?.modality === 'Remota' ? 'Remoto' : ((e as any).jobs?.comuna || '—')]]) +
         btn(link, 'Aceptar y continuar') +
         note('Crear tu cuenta es gratis. Si no te interesa, ignora este correo: no crearemos ninguna cuenta con tus datos.')),
-        `Recibes este correo porque postulaste a una vacante de ${esc(company)}, que te invitó a VINKA.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', `${company} te invita a continuar tu proceso`)
+        `Recibes este correo porque postulaste a una vacante de ${esc(company)}${e.source && e.source !== 'Página de empleos' ? ` en ${esc(e.source)}` : ''}, que te invitó a VINKA y es responsable de tus datos. <a href="${appFor(cfg, 'candidate')}/legal/privacidad" style="color:#B0245F">Política de privacidad</a><br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', `${company} te invita a continuar tu proceso`)
       const status = !e.email ? 'sin_correo'
         : legacyStatus(await deliver(cfg, RESEND, e.email, `${company} te invita a continuar tu proceso en VINKA`, html, `${company} te invita a continuar tu proceso para ${job} en VINKA: ${link}`))
       await sb.from('external_applicants').update({ invite_status: status }).eq('id', e.id)
@@ -322,7 +322,7 @@ Deno.serve(async (req) => {
           const extra = m.extra_link_path ? appFor(cfg, 'candidate') + m.extra_link_path : ''
           const html = shell(body(paras + (link ? btn(link, String(m.kind).startsWith('ext_offer') ? 'Ver y responder la carta oferta' : 'Ver la entrevista') + p(esc(link), 'text-align:center;font-size:12px;color:#6B5F6E;word-break:break-all') : '')
             + (extra ? p(`<a href="${extra}" style="color:#B0245F;font-weight:700">Ver todo mi proceso</a><br><span style="font-size:13px;color:#6B5F6E">En qué etapa vas, tu entrevista y tu carta, en un solo lugar.</span>`, 'text-align:center;font-size:15px;border-top:1px solid #F1E7ED;padding-top:16px') : '')),
-            `Recibes este correo porque postulaste a una vacante de ${esc(co?.display_name || 'una empresa')}, que gestiona su proceso en VINKA. No necesitas crear una cuenta.<br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', m.subject)
+            `Recibes este correo porque postulaste a una vacante de ${esc(co?.display_name || 'una empresa')}, que gestiona su proceso en VINKA y es responsable de tus datos. No necesitas crear una cuenta.${extra ? ` En <a href="${extra}" style="color:#B0245F">Tu proceso</a> puedes pedir ver, corregir o borrar tus datos.` : ''} <a href="${appFor(cfg, 'candidate')}/legal/privacidad" style="color:#B0245F">Política de privacidad</a><br>VINKA nunca te pedirá pagar para postular ni ser contratado/a.`, 'VINKA Talent', m.subject)
           return { html, text: `${m.body}${link ? '\n\n' + link : ''}${extra ? '\n\nVer todo mi proceso: ' + extra : ''}` }
         },
         send: (plan, html, text, idem) => sendEmail(cfg, RESEND, plan.to, plan.subject,
