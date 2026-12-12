@@ -11,7 +11,7 @@ Excluidos: VINKA Empleo, comunidad pública y postulantes con cuenta. Los candid
 | Pieza | Producción (no se toca) | Simulador |
 |---|---|---|
 | Supabase | `vinka` · `jifhlhbntcfnvmcpbexo` · São Paulo | `vinka-simulator` · `invhedpvxkjdykyobgon` · São Paulo · plan gratis (creado el 12-12-2026) |
-| Web | `vinka-alpha` / `vinka-ats` / `vinka-empleo` | Proyecto Vercel gratis `vinka-simulator`, raíz `infra/simulador/web` (pendiente: el conector de Vercel no tiene permiso para crear proyectos) |
+| Web | `vinka-alpha` / `vinka-ats` / `vinka-empleo` | https://vinka-web-ecru.vercel.app (proyecto Vercel creado por Christian, raíz `infra/simulador/web`) |
 | Correo | modo demo | modo `simulado`: no sale ningún correo; los usuarios ficticios se crean ya confirmados |
 | IA | real | modo `simulada`: respuestas fijas, costo 0. Prueba con IA real solo con presupuesto autorizado |
 | Pagos | demo | demo |

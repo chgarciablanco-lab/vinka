@@ -37,3 +37,11 @@ Nada sensible: el repositorio es público.
   simuladas por función), llaves VAPID del simulador, tablas `sim.journal` y `sim.opinions`, generador del PDF diario.
 - Pendiente (ChatGPT): matriz de escenarios y selectores; acuerdo sobre `sim.opinions` y entrega del PDF.
 - Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (tercera entrada)
+- PR #5 fusionado con autorización de Christian (solo documentos e `infra/`); las tres webs de producción siguen sirviendo el mismo bundle (`index-W4CZMKyL.js`).
+- Web del simulador creada por Christian: https://vinka-web-ecru.vercel.app. Comprobado: su política de contenido solo permite
+  `invhedpvxkjdykyobgon.supabase.co`; el bundle contiene la URL y la clave publicable del simulador y ninguna referencia a producción.
+- `private.config` del simulador: `app_url*` apuntan a esa web.
+- Detalle menor: `VITE_SUPABASE_URL` quedó con barra final; supabase-js la normaliza, pero conviene quitarla (el enlace del calendario
+  la concatena).
