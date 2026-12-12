@@ -13,7 +13,9 @@ import { CalendarSync } from '../components/CalendarSync'
 import { OnlineToggle, StatusPill } from '../components/Presence'
 import { MyCv } from '../components/MyCv'
 import { pl } from '../lib/text'
-import { PRIVACY_KINDS, PRIVACY_STATUS, PrivacyRequestForm, fday } from '../components/PrivacyRequest'
+import { PrivacyRequestForm, PrivacyRequestList } from '../components/PrivacyRequest'
+import { useLoad } from '../lib/useLoad'
+import { LoadError } from '../components/LoadError'
 
 function Row({ to, title, sub }) {
   return (
@@ -67,9 +69,11 @@ export function MyData() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState(false)
-  const [reqs, setReqs] = useState([])
-  const load = () => supabase.rpc('my_privacy_requests').then(({ data }) => setReqs(data || []), () => {})
-  useEffect(() => { load() }, [])
+  // Historial: cargando, error (conserva lo último válido), vacío o con datos. Un error nunca se muestra como «sin solicitudes».
+  const reqs = useLoad(() => supabase.rpc('my_privacy_requests'), [])
+  const list = Array.isArray(reqs.data) ? reqs.data : []
+  // Al ver una respuesta queda registrada su lectura (evidencia de que llegó a la persona)
+  useEffect(() => { if (list.some((r) => r.resolved_at && !r.seen_at)) supabase.rpc('privacy_mark_seen').then(() => {}, () => {}) }, [reqs.data]) // eslint-disable-line react-hooks/exhaustive-deps
   const download = async () => {
     setErr(''); setBusy(true)
     const { data, error } = await supabase.rpc('export_my_data')
@@ -80,34 +84,26 @@ export function MyData() {
     a.download = `mis-datos-vinka-${new Date().toISOString().slice(0, 10)}.json`
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
   }
-  const create = async (kind, detail) => {
-    const { data, error } = await supabase.rpc('privacy_request_create', { p_kind: kind, p_detail: detail })
+  const create = async (kind, detail, key) => {
+    const { data, error } = await supabase.rpc('privacy_request_create', { p_kind: kind, p_detail: detail, p_key: key })
     if (error) throw new Error(errMsg(error))
     return data
   }
   return (
     <div className="card flex flex-col gap-2 p-4" data-testid="my-data">
       <span className="label">Tus datos personales</span>
-      <span className="hint">Descarga una copia de lo que VINKA guarda sobre ti, incluidos los puntajes de IA y su lógica. Los procesos cerrados se eliminan automáticamente después de 12 meses.</span>
+      <span className="hint">Descarga una copia de lo que VINKA guarda sobre ti, incluidos los puntajes de IA y su lógica. Las notas y evaluaciones de un proceso se eliminan 12 meses después de cerrado.</span>
       <ErrorBox>{err}</ErrorBox>
       <div className="grid grid-cols-2 gap-2">
         <button className="btn-sec h-11 text-sm" disabled={busy} onClick={download}><Svg name="download" size={18} />{busy ? 'Preparando…' : 'Descargar mis datos'}</button>
         <button className="btn-sec h-11 text-sm" onClick={() => setOpen(true)}>Hacer una solicitud</button>
       </div>
-      {reqs.length > 0 && (
-        <ul className="flex flex-col divide-y divide-[#F1E7ED]" aria-label="Tus solicitudes">
-          {reqs.map((r) => (
-            <li key={r.id} className="flex flex-col gap-0.5 py-2.5 text-[13px]">
-              <span className="flex justify-between gap-2"><b>{(PRIVACY_KINDS.find(([k]) => k === r.kind) || [, r.kind])[1]}</b><span className="shrink-0 text-tinta-3">{PRIVACY_STATUS[r.status]}</span></span>
-              <span className="text-tinta-3">{r.resolved_at ? `Respondida el ${fday(r.resolved_at)}` : `Plazo: ${fday(r.due_at)}`}</span>
-              {r.response && <span className="whitespace-pre-line text-tinta-2">{r.response}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      {reqs.error && <LoadError compact={!reqs.loaded} stale={reqs.loaded} what="tus solicitudes" onRetry={reqs.reload} />}
+      {!reqs.loaded && reqs.loading && <span className="text-[13px] text-tinta-3" data-testid="privacy-loading">Cargando tus solicitudes…</span>}
+      <PrivacyRequestList items={list} />
       <p className="text-xs text-tinta-suave"><Link to="/legal/privacidad" className="underline">Política de privacidad</Link> · cómo usamos la IA, plazos y tus derechos</p>
       <Sheet open={open} onClose={() => setOpen(false)} title="Solicitud sobre tus datos">
-        <PrivacyRequestForm onSend={create} onDone={load} />
+        <PrivacyRequestForm onSend={create} onDone={reqs.reload} />
       </Sheet>
     </div>
   )
@@ -120,12 +116,14 @@ export function DangerZone() {
   const [txt, setTxt] = useState('')
   const [err, setErr] = useState('')
   const [owned, setOwned] = useState(null)
+  const [checkTry, setCheckTry] = useState(0)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     if (!open) return
     setErr(''); setTxt(''); setOwned(null)
-    supabase.rpc('my_deletion_check').then(({ data }) => setOwned(data?.owned || []))
-  }, [open])
+    // Si la revisión falla no se ofrece eliminar «a ciegas»: se muestra el error con Reintentar
+    supabase.rpc('my_deletion_check').then(({ data, error }) => setOwned(error ? 'error' : data?.owned || []), () => setOwned('error'))
+  }, [open, checkTry])
   // La baja la hace una función de servidor: borra tus archivos (video, CV y archivos de asesorías) y luego la cuenta
   const del = async () => {
     setErr(''); setBusy(true)
@@ -150,7 +148,7 @@ export function DangerZone() {
       </div>
       <Sheet open={open} onClose={() => setOpen(false)} title="Eliminar cuenta">
         <div className="flex flex-col gap-3 text-sm leading-relaxed">
-          {owned == null ? <p className="text-tinta-3">Revisando tu cuenta…</p> : owned.length > 0 ? (
+          {owned == null ? <p className="text-tinta-3">Revisando tu cuenta…</p> : owned === 'error' ? <LoadError what="la revisión de tu cuenta" onRetry={() => { setOwned(null); setCheckTry((n) => n + 1) }} /> : owned.length > 0 ? (
             <>
               <p className="rounded-xl bg-[#FEF3F2] px-3 py-2.5 text-[#912018]"><b>Aún no puedes eliminar tu cuenta.</b> Eres dueño/a de {owned.map((c) => c.name).join(', ')}. Si la eliminas, se perderían sus vacantes, procesos y el trabajo de tu equipo.</p>
               {owned.some((c) => !c.client && c.others > 0)

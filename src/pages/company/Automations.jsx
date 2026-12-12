@@ -40,7 +40,7 @@ export default function Automations() {
   }
   useEffect(() => {
     load()
-    supabase.from('message_templates').select('id, name, body, kind').eq('company_id', company.id).order('name').then(({ data }) => setTpls(data || []))
+    supabase.from('message_templates').select('id, name, body, kind').eq('company_id', company.id).order('name').then(({ data, error }) => { if (!error) setTpls(data || []) })
   }, [company.id]) // eslint-disable-line
 
   const saveRule = async (stage, patch) => {

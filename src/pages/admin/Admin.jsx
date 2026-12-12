@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ContributionDisputes, Funnel } from '../../components/Attribution'
 import { AdminAutoVerified, AdminCaptures } from '../../components/Network'
+import { useLoad, loadInto } from '../../lib/useLoad'
+import { LoadError } from '../../components/LoadError'
 import { supabase, errMsg } from '../../lib/supabase'
 import { AdminReportUsage } from '../assessments/Assessments'
 import { Link } from 'react-router-dom'
@@ -67,7 +69,7 @@ function RevenueChart({ series }) {
 function Revenue({ demo }) {
   const [r, setR] = useState(null)
   const [err, setErr] = useState('')
-  useEffect(() => { setR(null); supabase.rpc('admin_revenue', { p_include_demo: demo }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setR(data) }) }, [demo])
+  useEffect(() => { setR(null); supabase.rpc('admin_revenue', { p_include_demo: demo }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setR(data) }) }, [demo])
   const delta = r && r.prev_month_to_date > 0 ? Math.round(((r.month - r.prev_month_to_date) / r.prev_month_to_date) * 100) : null
   return (
     <div className="flex flex-col gap-3">
@@ -159,8 +161,8 @@ function Quotes() {
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
   const [opened, setOpened] = useState(false)
-  const load = useCallback(() => { supabase.from('quote_requests').select('*').order('created_at', { ascending: false }).limit(200).then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) }) }, [])
-  useEffect(() => { load(); supabase.from('plans').select('*').order('sort').then(({ data }) => setPlans(data || [])) }, [load])
+  const load = useCallback(() => { supabase.from('quote_requests').select('*').order('created_at', { ascending: false }).limit(200).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList((x) => x ?? null); return } setList(data || []) }) }, [])
+  useEffect(() => { load(); supabase.from('plans').select('*').order('sort').then(({ data, error }) => { if (!error) setPlans(data || []) }) }, [load])
   const upd = async (q, status) => { const { error } = await supabase.rpc('admin_update_quote', { p_id: q.id, p_status: status, p_note: q.admin_note || '' }); if (error) setErr(errMsg(error)); else load() }
   const me = `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim()
   const markOwn = async () => {
@@ -243,7 +245,7 @@ function Business() {
   const [demo, setDemo] = useState(false)
   const [pay, setPay] = useState(null)
   const [msgErr, setMsgErr] = useState('')
-  const load = useCallback(() => { supabase.rpc('admin_overview').then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) }) }, [])
+  const load = useCallback(() => { supabase.rpc('admin_overview').then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) }) }, [])
   useEffect(() => { load() }, [load])
   const save = async () => {
     setErr('')
@@ -330,7 +332,7 @@ function Business() {
       {d.errors?.length > 0 && (
         <div className="card flex flex-col gap-1.5 p-4">
           <div className="flex items-center justify-between gap-2"><span className="text-[15px] font-semibold">Errores pendientes en la app ({n(m.errors_7d)} en 7 días)</span>
-            <button className="btn-sm shrink-0 border border-linea bg-white" onClick={async () => { const { data } = await supabase.rpc('admin_resolve_errors'); setMsgErr(`${data || 0} marcados como resueltos. Si vuelven a ocurrir, aparecerán de nuevo.`); load() }}>Marcar como resueltos</button></div>
+            <button className="btn-sm shrink-0 border border-linea bg-white" onClick={async () => { const { data, error } = await supabase.rpc('admin_resolve_errors'); setMsgErr(error ? `No pudimos marcarlos: ${errMsg(error)}` : `${data || 0} marcados como resueltos. Si vuelven a ocurrir, aparecerán de nuevo.`); if (!error) load() }}>Marcar como resueltos</button></div>
           <span className="text-[11px] text-tinta-suave">Fecha y hora de Chile · pantalla · mensaje. Márcalos como resueltos después de publicar la corrección.</span>
           {msgErr && <span className="text-xs text-[#1E6B3F]">{msgErr}</span>}
           {d.errors.slice(0, 15).map((e, i) => <span key={i} className="truncate text-xs text-tinta-3" title={e.message}>{new Date(e.at).toLocaleString('es-CL')} · {e.path} · {e.message}</span>)}
@@ -388,12 +390,15 @@ function Review({ r, onDone }) {
 /** Próximas sesiones de todos los asesores */
 function UpcomingSessions({ showDemo }) {
   const [all, setList] = useState(null)
+  const [errS, setErrS] = useState(false)
+  const [tries, setTries] = useState(0)
   const list = all && all.filter((s) => showDemo || !s.demo)
   useEffect(() => {
     const from = atLocal(ymd(new Date()), '00:00')
-    supabase.rpc('admin_sessions', { p_from: from.toISOString(), p_to: new Date(Date.now() + 30 * 864e5).toISOString() }).then(({ data }) => setList(data || []))
-  }, [])
-  if (!list) return null
+    loadInto(supabase.rpc('admin_sessions', { p_from: from.toISOString(), p_to: new Date(Date.now() + 30 * 864e5).toISOString() }), (d) => setList(d || []), setErrS)
+  }, [tries])
+  // Un error no se muestra como «sin sesiones próximas»
+  if (!list) return errS ? <LoadError compact what="las próximas sesiones" onRetry={() => setTries((n) => n + 1)} /> : null
   return (
     <div className="card flex flex-col gap-2 p-4">
       <span className="text-[15px] font-semibold">Calendario: próximos 30 días ({list.length})</span>
@@ -630,7 +635,7 @@ function Candidates() {
   const PER = 40
   useEffect(() => { const t = setTimeout(() => { setQd(q); setPage(0) }, 300); return () => clearTimeout(t) }, [q])
   const load = useCallback(() => {
-    supabase.rpc('admin_candidates', { p_q: qd, p_filter: filter, p_limit: PER, p_offset: page * PER }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) })
+    supabase.rpc('admin_candidates', { p_q: qd, p_filter: filter, p_limit: PER, p_offset: page * PER }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) })
   }, [qd, filter, page])
   useEffect(() => { load() }, [load])
   const openUser = async (u) => {
@@ -729,10 +734,12 @@ function Advisors() {
   const [profiles, setProfiles] = useState({}) // perfil público de cada asesor
   const [svcs, setSvcs] = useState([])
   const load = useCallback(() => {
-    supabase.rpc('admin_advisor_profiles').then(({ data }) => setProfiles(data || {}))
-    supabase.from('career_services').select('id, name, sort').order('sort').then(({ data }) => setSvcs(data || []))
+    loadInto(supabase.rpc('admin_advisor_profiles'), (d) => setProfiles(d || {}))
+    supabase.from('career_services').select('id, name, sort').order('sort').then(({ data, error }) => { if (!error) setSvcs(data || []) })
     supabase.rpc('admin_advisors').then(({ data, error }) => {
-      if (error) setErr(errMsg(error)); setList(data || [])
+      // Un error conserva la lista anterior (antes la vaciaba: «sin asesores»)
+      if (error) { setErr(errMsg(error)); setList((l) => l || null); return }
+      setList(data || [])
       const ids = (data || []).map((a) => a.id)
       if (ids.length) supabase.from('companies').select('id, owner_id, display_name').eq('kind', 'consultora').is('parent_id', null).in('owner_id', ids)
         .then(({ data: cs }) => setSpaces(Object.fromEntries((cs || []).map((c) => [c.owner_id, c]))))
@@ -833,7 +840,7 @@ function Promos() {
   const [toast, setToast] = useState('')
   const [act, setAct] = useState(null)
   const [cfg, setCfg] = useState(null)
-  const load = useCallback(() => { supabase.rpc('admin_promotions', { p_target: target, p_include_demo: demo }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) }) }, [target, demo])
+  const load = useCallback(() => { supabase.rpc('admin_promotions', { p_target: target, p_include_demo: demo }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) }) }, [target, demo])
   useEffect(() => { setD(null); load() }, [load])
   const activate = async () => {
     setErr('')
@@ -951,7 +958,7 @@ function CompanyTeam({ company: c, onClose }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const roles = c.parent_id ? ['client'] : ['admin', 'recruiter', 'viewer']
-  const load = useCallback(() => { supabase.rpc('admin_company_team', { p_company: c.id }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) }) }, [c.id])
+  const load = useCallback(() => { supabase.rpc('admin_company_team', { p_company: c.id }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) }) }, [c.id])
   useEffect(() => { load() }, [load])
   const run = async (fn, args, ok) => { setErr(''); setMsg(''); setBusy(true); const { error } = await supabase.rpc(fn, args); setBusy(false); if (error) return setErr(errMsg(error)); setMsg(ok); load() }
   const remove = (m) => { if (window.confirm(`¿Quitar a ${m.name || m.email} del equipo de ${c.display_name}? Su cuenta sigue existiendo, pero deja de ver esta empresa.`)) run('remove_member', { p_company: c.id, p_user: m.user_id }, `${m.name || m.email} ya no está en el equipo.`) }
@@ -991,7 +998,7 @@ function CompanyTeam({ company: c, onClose }) {
               <input className="input h-11 flex-1" type="email" placeholder="correo@empresa.cl" value={inv.email} onChange={(e) => setInv({ ...inv, email: e.target.value })} />
               <select aria-label="Rol" className="input h-11 sm:w-44" value={inv.role} onChange={(e) => setInv({ ...inv, role: e.target.value })}>{roles.map((r) => <option key={r} value={r}>{TEAM_ROLES[r]}</option>)}</select>
             </div>
-            <button className="btn-sm self-start bg-rosa-accion text-white" disabled={busy || !inv.email.includes('@')} onClick={() => run('invite_member', { p_company: c.id, p_email: inv.email, p_role: inv.role }, `Invitación enviada a ${inv.email}. Se une al abrir el enlace del correo.`).then(() => setInv({ ...inv, email: '' }))}>Enviar invitación</button>
+            <button className="btn-sm self-start bg-rosa-accion text-white" disabled={busy || !inv.email.includes('@')} onClick={() => run('invite_member', { p_company: c.id, p_email: inv.email, p_role: inv.role }, `Invitación registrada para ${inv.email}. Se une al abrir el enlace del correo; con el correo en modo demo, el mensaje llega solo al buzón de prueba.`).then(() => setInv({ ...inv, email: '' }))}>Enviar invitación</button>
             <span className="text-[11px] text-tinta-suave">La persona recibe un enlace para crear su cuenta o unirse con la que tiene. Una cuenta solo puede estar en una empresa.</span>
           </div>
         </>)}
@@ -1010,7 +1017,7 @@ function CompanyUsers() {
   const [team, setTeam] = useState(null)
   const [err, setErr] = useState('')
   useEffect(() => { const t = setTimeout(() => setQd(q), 300); return () => clearTimeout(t) }, [q])
-  const load = useCallback(() => { supabase.rpc('admin_company_users', { p_q: qd, p_limit: 200 }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) }) }, [qd])
+  const load = useCallback(() => { supabase.rpc('admin_company_users', { p_q: qd, p_limit: 200 }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) }) }, [qd])
   useEffect(() => { load() }, [load])
   const groups = (d?.users || []).reduce((a, u) => { (a[u.company_id] ||= { id: u.company_id, name: u.company, managed_by: u.managed_by, users: [] }).users.push(u); return a }, {})
   return (
@@ -1053,7 +1060,7 @@ function Staff() {
   const [f, setF] = useState({ email: '', first: '', last: '', level: 'operaciones' })
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState(null)
-  const load = useCallback(() => { supabase.rpc('vinka_team').then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data) }) }, [])
+  const load = useCallback(() => { supabase.rpc('vinka_team').then(({ data, error }) => { if (error) { setErr(errMsg(error)); return } setErr(''); setD(data) }) }, [])
   useEffect(() => { load() }, [load])
   const total = d?.my_level === 'total'
   const add = async () => {
@@ -1121,50 +1128,82 @@ const ROLE_TXT = { candidate: 'Postulante', company: 'Empresa', advisor: 'Asesor
 /* Solicitudes de derechos sobre datos personales (Ley 21.719): plazo legal visible y respuesta registrada */
 const PR_KINDS = { acceso: 'Acceso', rectificacion: 'Rectificación', supresion: 'Supresión', oposicion: 'Oposición', portabilidad: 'Portabilidad', bloqueo: 'Bloqueo temporal', revision_humana: 'Revisión humana', retiro_consentimiento: 'Retiro de autorización', otro: 'Otra' }
 const PR_STATUS = [['recibida', 'Recibida'], ['en_curso', 'En revisión'], ['resuelta', 'Respondida'], ['rechazada', 'No procede']]
+// Estado de la comunicación de la respuesta: registrarla no es comunicarla
+const COMM = {
+  sin_respuesta: ['Sin respuesta', 'bg-[#F4F1F3] text-tinta-3'],
+  registrada: ['Registrada, sin comunicar', 'bg-[#FFF4E0] text-[#7A4100]'],
+  pendiente: ['Comunicación pendiente', 'bg-[#FFF4E0] text-[#7A4100]'],
+  enviada: ['Enviada', 'bg-[#EAF6EF] text-[#134A2B]'],
+  leida: ['Leída por la persona', 'bg-[#EAF6EF] text-[#134A2B]'],
+  demo: ['Solo al buzón de prueba (demo)', 'bg-[#EEF0FB] text-[#2B3A8C]'],
+  prueba: ['No enviada (prueba)', 'bg-[#EEF0FB] text-[#2B3A8C]'],
+  fallida: ['Envío fallido', 'bg-[#FEF3F2] text-[#B42318]'],
+}
 function PrivacyRequests() {
-  const [list, setList] = useState(null)
+  // Ante un error no se muestran contadores en cero ni «Sin solicitudes»: error con Reintentar y, si había datos, se conservan
+  const q = useLoad(() => supabase.rpc('admin_privacy_requests'), [])
+  const list = Array.isArray(q.data) ? q.data : null
   const [err, setErr] = useState('')
   const [open, setOpen] = useState(null)
   const [resp, setResp] = useState('')
-  const load = useCallback(() => { supabase.rpc('admin_privacy_requests').then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) }) }, [])
-  useEffect(() => { load() }, [load])
+  const [busy, setBusy] = useState(false)
   const set = async (r, status) => {
-    setErr('')
+    setErr(''); setBusy(true)
     const { error } = await supabase.rpc('admin_privacy_request_update', { p_id: r.id, p_status: status, p_response: resp })
+    setBusy(false)
     if (error) return setErr(errMsg(error))
-    setOpen(null); setResp(''); load()
+    setOpen(null); setResp(''); q.reload()
   }
-  if (!list) return err ? <ErrorBox>{err}</ErrorBox> : <Spinner />
+  const resend = async (r) => {
+    setErr(''); setBusy(true)
+    const { error } = await supabase.rpc('admin_privacy_resend', { p_id: r.id })
+    setBusy(false)
+    if (error) return setErr(errMsg(error))
+    setTimeout(q.reload, 2500)
+  }
+  if (!list) return q.error ? <LoadError what="las solicitudes de datos personales" onRetry={q.reload} /> : <Spinner />
   const openList = list.filter((r) => ['recibida', 'en_curso'].includes(r.status))
   const late = openList.filter((r) => new Date(r.due_at) < new Date()).length
+  const notSent = list.filter((r) => r.comm && !r.comm.communicated && !['sin_respuesta'].includes(r.comm.status)).length
   const day = (d) => new Date(d).toLocaleDateString('es-CL', { day: 'numeric', month: 'short', year: 'numeric' })
   return (
     <div className="flex flex-col gap-3" data-testid="admin-privacy">
-      <div className="grid grid-cols-3 gap-2">
-        {[['Abiertas', openList.length], ['Vencidas', late], ['Respondidas', list.length - openList.length]].map(([l, v]) => (
-          <div key={l} className="card flex flex-col gap-0.5 p-3"><span className="text-xs text-tinta-3">{l}</span><span className={`font-display text-[20px] font-bold ${l === 'Vencidas' && v > 0 ? 'text-[#B42318]' : ''}`}>{v}</span></div>
+      {q.error && <LoadError stale what="las solicitudes" onRetry={q.reload} />}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {[['Abiertas', openList.length], ['Vencidas', late], ['Respondidas', list.length - openList.length], ['Sin comunicar', notSent]].map(([l, v]) => (
+          <div key={l} className="card flex flex-col gap-0.5 p-3"><span className="text-xs text-tinta-3">{l}</span><span className={`font-display text-[20px] font-bold ${(l === 'Vencidas' || l === 'Sin comunicar') && v > 0 ? 'text-[#B42318]' : ''}`}>{v}</span></div>
         ))}
       </div>
-      <p className="text-[12px] leading-snug text-tinta-3">Plazo legal: 30 días corridos (prorrogables una vez avisando) y 2 días hábiles para el bloqueo temporal. Si la persona no tiene cuenta, la empresa es responsable de sus datos: coordina con ella la respuesta.</p>
+      <p className="text-[12px] leading-snug text-tinta-3">Plazo legal: 30 días corridos (prorrogables una vez avisando) y 2 días hábiles para el bloqueo temporal. Si la persona no tiene cuenta, la empresa es responsable de sus datos: coordina con ella la respuesta. Una respuesta cuenta como comunicada solo cuando se envió de verdad o la persona la leyó.</p>
       <ErrorBox>{err}</ErrorBox>
       {list.length === 0 ? <Empty title="Sin solicitudes">Cuando alguien pida algo sobre sus datos personales aparecerá aquí.</Empty> : list.map((r) => {
         const isOpen = ['recibida', 'en_curso'].includes(r.status), overdue = isOpen && new Date(r.due_at) < new Date()
+        const c = r.comm || {}
+        const [cl, cc] = COMM[c.status] || [c.status, 'bg-[#F4F1F3] text-tinta-3']
         return (
-          <div key={r.id} className="card flex flex-col gap-1.5 p-4 text-sm">
+          <div key={r.id} className="card flex flex-col gap-1.5 p-4 text-sm" data-testid="admin-privacy-item">
             <div className="flex items-start justify-between gap-2">
-              <span className="flex flex-col"><b>{PR_KINDS[r.kind] || r.kind} · {r.name || 'Sin nombre'}</b><span className="text-xs text-tinta-3">{r.email}{r.account ? ' · con cuenta' : ` · sin cuenta${r.company ? ` · ${r.company}` : ''}`}</span></span>
+              <span className="flex flex-col"><b>{PR_KINDS[r.kind] || r.kind} · {r.name || 'Sin nombre'}</b><span className="text-xs text-tinta-3">{r.email || 'sin correo'}{r.account ? ' · con cuenta' : ` · sin cuenta${r.company ? ` · ${r.company}` : ''}`}</span></span>
               <span className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold ${overdue ? 'bg-[#FEF3F2] text-[#B42318]' : isOpen ? 'bg-[#FFF4E0] text-[#7A4100]' : 'bg-[#EAF6EF] text-[#134A2B]'}`}>{isOpen ? `${overdue ? 'Venció' : 'Vence'} el ${day(r.due_at)}` : (PR_STATUS.find(([k]) => k === r.status) || [])[1]}</span>
             </div>
             {r.detail && <p className="whitespace-pre-line text-tinta-2">{r.detail}</p>}
             <span className="text-xs text-tinta-suave">Recibida el {day(r.created_at)}{r.resolved_at ? ` · respondida el ${day(r.resolved_at)} por ${r.resolved_by || '—'}` : ''}</span>
             {r.response && !isOpen && <p className="rounded-lg bg-[#FAF6F8] p-2 text-[13px] text-tinta-2">{r.response}</p>}
+            {!isOpen && (
+              <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="comm-status">
+                <span className={`rounded-md px-2 py-0.5 font-semibold ${cc}`}>{cl}</span>
+                {c.channel && <span className="text-tinta-3">Canal: {c.channel}{c.at ? ` · ${new Date(c.at).toLocaleString('es-CL', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>}
+                {c.detail && <span className="text-tinta-3">{c.detail}</span>}
+                {c.status === 'fallida' && <button className="btn-sm h-8 border border-linea bg-white px-2.5" disabled={busy} onClick={() => resend(r)}>Reintentar envío</button>}
+              </div>
+            )}
             {isOpen && (open === r.id ? (
               <div className="flex flex-col gap-2">
                 <textarea className="textarea h-24" maxLength={3000} value={resp} onChange={(e) => setResp(e.target.value)} placeholder="Qué se hizo o por qué no procede (con la causa legal). Esta respuesta la ve la persona." />
                 <div className="grid grid-cols-3 gap-2">
-                  <button className="btn-sm h-10 border border-linea bg-white" onClick={() => set(r, 'en_curso')}>En revisión</button>
-                  <button className="btn-sm h-10 border border-linea bg-white" onClick={() => set(r, 'rechazada')}>No procede</button>
-                  <button className="btn-sm h-10 bg-morado text-white" onClick={() => set(r, 'resuelta')}>Responder</button>
+                  <button className="btn-sm h-10 border border-linea bg-white" disabled={busy} onClick={() => set(r, 'en_curso')}>En revisión</button>
+                  <button className="btn-sm h-10 border border-linea bg-white" disabled={busy} onClick={() => set(r, 'rechazada')}>No procede</button>
+                  <button className="btn-sm h-10 bg-morado text-white" disabled={busy} onClick={() => set(r, 'resuelta')}>{busy ? 'Guardando…' : 'Responder'}</button>
                 </div>
               </div>
             ) : <button className="btn-sm h-10 self-start border border-linea bg-white px-3" onClick={() => { setOpen(r.id); setResp(r.response || '') }}>Gestionar</button>)}
@@ -1183,7 +1222,7 @@ function Feedback() {
   const [demo, setDemo] = useState(false)
   const [open, setOpen] = useState(null)
   const [note, setNote] = useState('')
-  const load = useCallback(() => { supabase.rpc('admin_feedback').then(({ data, error }) => { if (error) setErr(errMsg(error)); setList(data || []) }) }, [])
+  const load = useCallback(() => { supabase.rpc('admin_feedback').then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList((x) => x ?? null); return } setList(data || []) }) }, [])
   useEffect(() => { load() }, [load])
   const set = async (r, status, notify) => {
     setErr('')

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LoadError } from './LoadError'
 import { supabase, errMsg } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { CV_ACCEPT, fmtDate, uploadCv, useSignedUrls } from '../lib/files'
@@ -13,7 +14,10 @@ export function MyCv() {
   const [err, setErr] = useState('')
   const input = useRef()
   const urls = useSignedUrls('cvs', (list || []).map((f) => f.file_path))
-  const load = useCallback(() => { supabase.from('cv_files').select('*').order('version', { ascending: false }).then(({ data }) => setList(data || [])) }, [])
+  const [loadErr, setLoadErr] = useState(false)
+  // Un error de carga no se muestra como «sin archivos»: se conserva la lista anterior y se ofrece Reintentar
+  const load = useCallback(() => { supabase.from('cv_files').select('*').order('version', { ascending: false })
+    .then(({ data, error }) => { if (error) throw error; setList(data || []); setLoadErr(false) }).catch(() => setLoadErr(true)) }, [])
   useEffect(() => { load() }, [load])
   const onFile = async (e) => {
     const f = e.target.files?.[0]; e.target.value = ''
@@ -34,6 +38,7 @@ export function MyCv() {
         <button className="btn-sm shrink-0 bg-morado text-white" disabled={busy} onClick={() => input.current?.click()}>{busy ? 'Subiendo…' : 'Guardar archivo'}</button>
         <input ref={input} type="file" accept={CV_ACCEPT} className="hidden" onChange={onFile} />
       </div>
+      {loadErr && <LoadError compact={list == null} stale={list != null} what="tus CV guardados" onRetry={load} />}
       {list?.map((f) => (
         <div key={f.id} className="flex items-center gap-2 border-t border-[#F1E7ED] pt-2 text-sm">
           <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-bold ${f.kind === 'mejorado' ? 'bg-[#EAF6EF] text-[#134A2B]' : 'bg-[#F4EEF2] text-tinta-2'}`}>v{f.version}</span>

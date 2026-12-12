@@ -158,7 +158,7 @@ export function ChatRoom() {
     loadMatch()
     loadIvs()
     setOffer(null)
-    supabase.from('offers').select('*').eq('match_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle().then(({ data }) => setOffer(data))
+    supabase.from('offers').select('*').eq('match_id', id).order('created_at', { ascending: false }).limit(1).maybeSingle().then(({ data, error }) => { if (!error) setOffer(data) })
   }, [id, loadMatch, loadIvs])
 
   // Mensajes y avisos en vivo de todas las vacantes de esta conversación

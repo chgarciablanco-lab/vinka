@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { errMsg } from '../lib/supabase'
 import { ErrorBox } from './ui'
 
@@ -24,11 +24,13 @@ export function PrivacyRequestForm({ onSend, onDone }) {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sent, setSent] = useState(null)
+  // Clave única de esta solicitud: si la conexión se corta y se reintenta, la base devuelve la misma (no se duplica)
+  const key = useRef(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`.replace(/[^0-9a-f]/g, '').padEnd(32, '0').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*/, '$1-$2-4$3-a$4-$5'))
   const send = async () => {
     setErr('')
     if (kind !== 'acceso' && kind !== 'portabilidad' && detail.trim().length < 5) return setErr('Cuéntanos brevemente qué necesitas (qué dato, qué proceso o qué uso).')
     setBusy(true)
-    try { const r = await onSend(kind, detail.trim()); setSent(r); onDone?.() } catch (e) { setErr(e.message || errMsg(e)) }
+    try { const r = await onSend(kind, detail.trim(), key.current); setSent(r); onDone?.({ ...r, kind }) } catch (e) { setErr(e.message || errMsg(e)) }
     setBusy(false)
   }
   if (sent) return (
@@ -50,3 +52,19 @@ export function PrivacyRequestForm({ onSend, onDone }) {
   )
 }
 
+
+/** Historial de solicitudes con su estado y respuesta */
+export function PrivacyRequestList({ items }) {
+  if (!items?.length) return null
+  return (
+    <ul className="flex flex-col divide-y divide-[#F1E7ED]" aria-label="Tus solicitudes" data-testid="privacy-list">
+      {items.map((r) => (
+        <li key={r.id} className="flex flex-col gap-0.5 py-2.5 text-[13px]">
+          <span className="flex justify-between gap-2"><b>{(PRIVACY_KINDS.find(([k]) => k === r.kind) || [null, r.kind])[1]}</b><span className="shrink-0 text-tinta-3">{PRIVACY_STATUS[r.status] || r.status}</span></span>
+          <span className="text-tinta-3">{r.resolved_at ? `Respondida el ${fday(r.resolved_at)}` : `Plazo: ${fday(r.due_at)}`}</span>
+          {r.response && <span className="whitespace-pre-line text-tinta-2">{r.response}</span>}
+        </li>
+      ))}
+    </ul>
+  )
+}

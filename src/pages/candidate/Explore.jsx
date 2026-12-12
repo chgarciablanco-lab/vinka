@@ -149,7 +149,8 @@ export default function Explore() {
     setErr(''); setListJob(null)
     setJobs((js) => js.filter((x) => x.id !== j.id))
     if (action === 'interest') {
-      const qs = await jobQuestions(j.id)
+      let qs
+      try { qs = await jobQuestions(j.id) } catch (e) { setJobs((js) => (js.some((x) => x.id === j.id) ? js : [j, ...js])); return setErr(e.message) }
       if (qs.length) return setAsk({ job: j, questions: qs, fromList: true })
     }
     await commit(j, action, null, true)
@@ -171,7 +172,8 @@ export default function Explore() {
     setI((n) => n + 1)
     const action = ACTION[dir]
     if (action === 'interest') {
-      const qs = await jobQuestions(j.id)
+      let qs
+      try { qs = await jobQuestions(j.id) } catch (e) { setI((n) => Math.max(0, n - 1)); return setErr(e.message) }
       if (qs.length) return setAsk({ job: j, questions: qs })
     }
     await commit(j, action)

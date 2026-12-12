@@ -56,7 +56,7 @@ export default function EmpleoLanding() {
   const [services, setServices] = useState([])
   const [menu, setMenu] = useState(false)
   useEffect(() => {
-    supabase.from('career_services').select('id, name, summary, price_clp').eq('active', true).order('sort').limit(3).then(({ data }) => setServices(data || []))
+    supabase.from('career_services').select('id, name, summary, price_clp').eq('active', true).order('sort').limit(3).then(({ data, error }) => { if (!error) setServices(data || []) })
   }, [])
   const logged = session && profile?.role === 'candidate'
   const buscar = () => { if (logged) nav('/'); else document.getElementById('vacantes')?.scrollIntoView({ behavior: 'smooth' }) }

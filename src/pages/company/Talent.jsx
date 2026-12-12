@@ -55,7 +55,7 @@ export default function Talent() {
     setList(null); setFail(false)
     // Falla del servidor ≠ banco vacío: se muestra el error con «Reintentar»
     supabase.rpc('talent_pool', { p_company: company.id }).then(({ data, error }) => { if (error) setFail(true); else setList(data || []) }, () => setFail(true))
-    supabase.from('jobs').select('id, title, status').eq('company_id', company.id).in('status', ['published', 'paused', 'pending', 'draft']).order('created_at', { ascending: false }).then(({ data }) => setJobs(data || []))
+    supabase.from('jobs').select('id, title, status').eq('company_id', company.id).in('status', ['published', 'paused', 'pending', 'draft']).order('created_at', { ascending: false }).then(({ data, error }) => { if (!error) setJobs(data || []) })
   }, [company, tries])
   // la búsqueda escrita se guarda en la dirección (al volver de una ficha sigue ahí) sin recargar en cada tecla
   useEffect(() => { const t = setTimeout(() => { if (qInput !== f.q) set({ q: qInput.trim() ? qInput : '' }) }, 250); return () => clearTimeout(t) }, [qInput]) // eslint-disable-line

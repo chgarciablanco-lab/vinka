@@ -93,13 +93,17 @@ export function AvailabilityPicker({ onDone }) {
   const [pick, setPick] = useState(2)
   const [msg, setMsg] = useState(profile?.away_message || '')
   const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
   const save = async (until) => {
-    setBusy(true)
-    await supabase.rpc('set_away', { p_until: until ? until.toISOString() : null, p_message: msg.trim() })
+    setBusy(true); setErr('')
+    const { error } = await supabase.rpc('set_away', { p_until: until ? until.toISOString() : null, p_message: msg.trim() })
+    // Si no se guardó no se cierra como si estuviera listo
+    if (error) { setBusy(false); return setErr('No pudimos guardar tu ausencia. Revisa tu conexión e inténtalo de nuevo.') }
     await refresh(); setBusy(false); onDone?.()
   }
   return (
     <div className="flex flex-col gap-3">
+      {err && <p role="alert" className="rounded-xl bg-[#FEF3F2] px-3 py-2 text-sm text-[#7A1B12]">{err}</p>}
       {away ? (
         <div className="rounded-xl border border-[#F4C7C3] bg-[#FEF3F2] p-3 text-sm text-[#7A1B12]">
           Estás como <b>No disponible</b> {untilText(profile.away_until) || 'hasta que lo cambies'}.{profile.away_message ? ` «${profile.away_message}»` : ''}

@@ -41,7 +41,8 @@ export function ExtOfferCard({ eid, name, phone, company, job, canManage, closed
   const last = active || rows[0]
   const past = rows.filter((o) => o !== last)
   const showMail = async (offerId) => {
-    const { data } = await supabase.rpc('ext_offers_for', { p_external: eid })
+    const { data, error } = await supabase.rpc('ext_offers_for', { p_external: eid })
+    if (error) return setErr(errMsg(error))
     setRows(data || [])
     const o = (data || []).find((x) => x.id === offerId)
     if (o?.mails?.length) setMail({ o, m: o.mails[0], fresh: true })

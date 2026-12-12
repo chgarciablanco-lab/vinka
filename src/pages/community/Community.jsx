@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LoadError } from '../../components/LoadError'
+import { loadInto } from '../../lib/useLoad'
 import { InviteAdvisorSheet, ProposeSheet } from '../../components/Attribution'
 import { NetworkControls } from '../../components/Network'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -40,7 +42,7 @@ export default function CommunityFeed({ admin = false }) {
   }, [])
   useEffect(() => {
     load()
-    if (!admin) supabase.rpc('my_collaborations').then(({ data }) => setCollabs(data || []))
+    if (!admin) loadInto(supabase.rpc('my_collaborations'), (d) => setCollabs(d || []))
     const onVis = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
@@ -49,8 +51,7 @@ export default function CommunityFeed({ admin = false }) {
   useEffect(() => {
     const ids = (companies || []).filter((c) => ['owner', 'admin', 'recruiter'].includes(c.member_role)).map((c) => c.id)
     if (admin || !ids.length) return
-    supabase.from('jobs').select('id, title, comuna, status').in('company_id', ids).neq('status', 'closed').order('created_at', { ascending: false })
-      .then(({ data }) => setJobs(data || []))
+    loadInto(supabase.from('jobs').select('id, title, comuna, status').in('company_id', ids).neq('status', 'closed').order('created_at', { ascending: false }), (d) => setJobs(d || []))
   }, [companies, admin])
   // Al llegar desde un aviso (#publicación), ir a esa publicación
   useEffect(() => {
@@ -338,7 +339,8 @@ export function SuggestBox({ jobId, candidateId }) {
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const load = useCallback(() => supabase.rpc('collab_suggestions_for_job', { p_job: jobId }).then(({ data }) => setList((data || []).filter((x) => x.candidate_id === candidateId))), [jobId, candidateId])
+  const [loadErr, setLoadErr] = useState(false)
+  const load = useCallback(() => loadInto(supabase.rpc('collab_suggestions_for_job', { p_job: jobId }), (d) => setList((d || []).filter((x) => x.candidate_id === candidateId)), setLoadErr), [jobId, candidateId])
   useEffect(() => { load() }, [load])
   const send = async () => {
     setBusy(true); setErr('')
@@ -347,7 +349,8 @@ export function SuggestBox({ jobId, candidateId }) {
     if (error) return setErr(errMsg(error))
     setMode(null); setNote(''); load()
   }
-  if (list == null) return null
+  // Sin datos por un error: se avisa (antes desaparecía, y una sugerencia pendiente parecía no existir)
+  if (list == null) return loadErr ? <LoadError compact what="tus sugerencias" onRetry={load} /> : null
   const pending = list.find((x) => x.status === 'pendiente')
   const last = list.find((x) => x.status !== 'pendiente')
   return (
@@ -389,7 +392,8 @@ function CollabChat({ jobId, collab, name, other, onClose, onRemove }) {
     supabase.rpc('collab_thread', { p_job: jobId, p_collab: collab }).then(({ data, error }) => {
       if (error) { setErr(errMsg(error)); setMsgs((m) => m || []) } else setMsgs(data || [])
     })
-    supabase.rpc('collab_task_list', { p_job: jobId, p_collab: collab }).then(({ data }) => setTasks(data || []))
+    // Un error del sondeo no borra las tareas ya mostradas
+    loadInto(supabase.rpc('collab_task_list', { p_job: jobId, p_collab: collab }), (d) => setTasks(d || []))
   }, [jobId, collab])
   useEffect(() => { load(); const t = setInterval(load, 6000); return () => clearInterval(t) }, [load])
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [msgs?.length])

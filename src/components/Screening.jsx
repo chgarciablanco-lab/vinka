@@ -4,7 +4,9 @@ import { ErrorBox, Sheet } from './ui'
 
 /** Trae las preguntas de filtro de una vacante (vacía si no tiene) */
 export async function jobQuestions(jobId) {
-  const { data } = await supabase.from('jobs').select('questions').eq('id', jobId).maybeSingle()
+  // Si no se pueden leer las preguntas no se sigue como si no tuviera (se saltaría el filtro): se informa el error
+  const { data, error } = await supabase.from('jobs').select('questions').eq('id', jobId).maybeSingle()
+  if (error) throw new Error('No pudimos cargar las preguntas de la vacante. Revisa tu conexión e inténtalo de nuevo.')
   return data?.questions || []
 }
 

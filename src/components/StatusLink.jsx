@@ -6,7 +6,7 @@ import { supabase } from '../lib/supabase'
 // más el aviso de privacidad: quién es responsable de los datos y dónde pedir verlos, corregirlos o borrarlos.
 export function StatusLink({ kind, token, className = '' }) {
   const [path, setPath] = useState('')
-  useEffect(() => { supabase.rpc('public_ext_status_path', { p_kind: kind, p_token: token }).then(({ data }) => setPath(data || '')) }, [kind, token])
+  useEffect(() => { supabase.rpc('public_ext_status_path', { p_kind: kind, p_token: token }).then(({ data, error }) => { if (!error) setPath(data || '') }) }, [kind, token])
   if (!path) return null
   return (
     <>

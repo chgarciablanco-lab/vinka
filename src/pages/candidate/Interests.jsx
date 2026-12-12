@@ -62,7 +62,8 @@ export default function Interests() {
   const [ask, setAsk] = useState(null)
   const respond = async (job_id, action, answers = null) => {
     if (action === 'interest' && !answers) {
-      const qs = await jobQuestions(job_id)
+      let qs
+      try { qs = await jobQuestions(job_id) } catch (e) { return setErr(e.message) }
       if (qs.length) return setAsk({ job_id, questions: qs, title: (rows || []).find((x) => x.job_id === job_id)?.title })
     }
     const { error } = await supabase.from('candidate_job_actions').upsert({ candidate_id: user.id, job_id, action, ...(answers ? { answers } : {}) })

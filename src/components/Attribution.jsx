@@ -50,7 +50,7 @@ export function Funnel({ days = 30, company = null, advisor = null, includeDemo 
 /** Panel del asesor: su embudo, contrataciones acreditadas y propuestas */
 export function AdvisorResults({ userId }) {
   const [c, setC] = useState(null)
-  useEffect(() => { supabase.rpc('my_contributions').then(({ data }) => setC(data || null)) }, [])
+  useEffect(() => { supabase.rpc('my_contributions').then(({ data, error }) => { if (!error) setC(data || null) }) }, [])
   return (
     <div className="flex flex-col gap-2">
       <Funnel advisor={userId} days={90} title="Tus resultados" hint="Cuenta las vacantes de las que eres responsable o en que colaboras, y las de empresas que captaste o atiendes." />
@@ -91,7 +91,7 @@ export function ProposeSheet({ jobId, onClose, onDone }) {
   const [note, setNote] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { supabase.rpc('my_proposable_candidates', { p_job: jobId }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList([]) } else setList(data || []) }) }, [jobId])
+  useEffect(() => { supabase.rpc('my_proposable_candidates', { p_job: jobId }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList((l) => l ?? []) } else setList(data || []) }) }, [jobId])
   const STATE = { en_proceso: 'ya está en el proceso', ya_postulo: 'ya postuló', ya_presentado: 'ya fue presentado/a' }
   const send = async () => {
     setBusy(true); setErr('')
@@ -132,7 +132,7 @@ export function InviteAdvisorSheet({ jobId, onClose, onDone }) {
   const [list, setList] = useState(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState('')
-  const load = useCallback(() => supabase.rpc('advisors_for_job', { p_job: jobId }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList([]) } else setList(data || []) }), [jobId])
+  const load = useCallback(() => supabase.rpc('advisors_for_job', { p_job: jobId }).then(({ data, error }) => { if (error) { setErr(errMsg(error)); setList((l) => l ?? []) } else setList(data || []) }), [jobId])
   useEffect(() => { load() }, [load])
   const invite = async (a) => {
     setBusy(a.user_id); setErr('')
@@ -326,7 +326,7 @@ export function ContributionDisputes() {
 /** Contrataciones acreditadas (confirmadas) de un asesor, para su perfil */
 export function CreditedHires({ advisorId }) {
   const [n, setN] = useState(null)
-  useEffect(() => { if (advisorId) supabase.rpc('advisor_credited_hires', { p_advisor: advisorId }).then(({ data }) => setN(data ?? null)) }, [advisorId])
+  useEffect(() => { if (advisorId) supabase.rpc('advisor_credited_hires', { p_advisor: advisorId }).then(({ data, error }) => { if (!error) setN(data ?? null) }) }, [advisorId])
   if (!(n > 0)) return null
   return <span className="text-[12px] font-semibold text-[#1E6B3F]">✓ {n === 1 ? '1 contratación acreditada en VINKA' : `${n} contrataciones acreditadas en VINKA`}</span>
 }

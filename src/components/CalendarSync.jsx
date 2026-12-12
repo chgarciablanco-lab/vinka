@@ -9,11 +9,12 @@ export function CalendarSync({ compact = false }) {
   const [open, setOpen] = useState(false)
   const [token, setToken] = useState(null)
   const [msg, setMsg] = useState('')
-  useEffect(() => { if (open && !token) supabase.rpc('my_calendar_token').then(({ data }) => setToken(data)) }, [open, token])
+  useEffect(() => { if (open && !token) supabase.rpc('my_calendar_token').then(({ data, error }) => { if (!error) setToken(data) }) }, [open, token])
   const url = token ? BASE + token : ''
   const webcal = url.replace(/^https:/, 'webcal:')
   const copy = async () => { try { await navigator.clipboard.writeText(url); setMsg('Enlace copiado') } catch { setMsg('Mantén presionado el enlace para copiarlo') } }
-  const reset = async () => { const { data } = await supabase.rpc('reset_calendar_token'); setToken(data); setMsg('Enlace nuevo creado. El anterior dejó de funcionar.') }
+  // Solo se confirma el cambio si el servidor lo hizo (antes mostraba «Enlace nuevo creado» aunque fallara)
+  const reset = async () => { const { data, error } = await supabase.rpc('reset_calendar_token'); if (error || !data) return setMsg('No pudimos crear un enlace nuevo. Inténtalo de nuevo; el anterior sigue funcionando.'); setToken(data); setMsg('Enlace nuevo creado. El anterior dejó de funcionar.') }
   return (
     <>
       {compact ? (

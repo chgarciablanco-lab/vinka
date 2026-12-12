@@ -7,6 +7,7 @@ import { ErrorBox, Screen, Spinner, Toast, TopBar } from '../../components/ui'
 import { PhotoGallery } from '../../components/CompanyPhotos'
 import { logoUrl } from '../../components/OfferLetter'
 import { ScreeningSheet, jobQuestions } from '../../components/Screening'
+import { LoadError } from '../../components/LoadError'
 
 const ACTION_TXT = { save: 'La tienes guardada. Solo tú lo sabes.', interest: 'Ya dijiste «Me interesa». Será match si la empresa también se interesa.', pass: 'La pasaste.' }
 
@@ -19,13 +20,16 @@ export default function JobView() {
   const [err, setErr] = useState('')
   const [ask, setAsk] = useState(null)
   const [toast, setToast] = useState('')
-  const load = useCallback(() => { supabase.rpc('candidate_job_detail', { p_job: id }).then(({ data, error }) => { if (error) setErr(errMsg(error)); setD(data || null) }) }, [id])
+  // Un error de carga no se muestra como «ya no está disponible»: se ofrece reintentar y se conserva lo ya cargado
+  const [loadErr, setLoadErr] = useState(false)
+  const load = useCallback(() => { supabase.rpc('candidate_job_detail', { p_job: id }).then(({ data, error }) => { if (error) return setLoadErr(true); setLoadErr(false); setD(data || null) }) }, [id])
   useEffect(() => { load() }, [load])
 
   const act = async (action, answers = null) => {
     setErr('')
     if (action === 'interest' && !answers && d.job.has_questions) {
-      const qs = await jobQuestions(id)
+      let qs
+      try { qs = await jobQuestions(id) } catch (e) { return setErr(e.message) }
       if (qs.length) return setAsk(qs)
     }
     const { error } = await supabase.from('candidate_job_actions').upsert({ candidate_id: user.id, job_id: id, action, ...(answers ? { answers } : {}) })
@@ -33,8 +37,13 @@ export default function JobView() {
     setToast(action === 'interest' ? 'Listo: le mostraste tu interés.' : action === 'save' ? 'Guardada.' : 'Listo.')
     load()
   }
-  const unsave = async () => { await supabase.from('candidate_job_actions').delete().eq('candidate_id', user.id).eq('job_id', id); nav('/intereses') }
+  const unsave = async () => { const { error } = await supabase.from('candidate_job_actions').delete().eq('candidate_id', user.id).eq('job_id', id); if (error) return setErr(errMsg(error)); nav('/intereses') }
 
+  if (d === undefined && loadErr) return (
+    <Screen><TopBar back="/intereses" title="Vacante" />
+      <div className="px-6"><LoadError what="la vacante" onRetry={() => { setLoadErr(false); load() }} /></div>
+    </Screen>
+  )
   if (d === undefined) return <Spinner />
   if (!d) return (
     <Screen><TopBar back="/intereses" title="Vacante" />
