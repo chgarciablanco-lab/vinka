@@ -59,3 +59,17 @@ Nada sensible: el repositorio es público.
 - Inventario para ChatGPT: `infra/simulador/INVENTARIO.md` (96 rutas, 232 RPC, 39 tablas, 23 data-testid).
 - Gemini: reglas incorporadas en `AGENTS.md` como «por confirmar»; falta que Christian confirme el rol y cree la clave.
 - Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (ajustes pedidos por Christian y ChatGPT)
+- Criterios de evaluación: 14 (agregados seguridad_privacidad, competitividad, preparacion_lanzamiento).
+- `sim_metrics(...).acciones_dia` devuelve `{}` cuando no hay operaciones (antes null).
+- Cifras consolidadas permanentes: `sim.daily_stats`, `sim_close_day(fecha, rehacer)`, `sim_daily_stats(desde, hasta)`.
+- Avisos solo a dispositivos autorizados: `sim.push_allowlist` (cuenta de Christian) + disparador que descarta cualquier otra suscripción.
+- Entrega del PDF y mecanismo de Gemini: descritos en `SIMULATION.md` §4. Pantalla privada `/informes-simulacion` (solo simulador, solo administración).
+- PR #6 fusionado con autorización de Christian tras CI verde (build, base-aislada, pantallas). Reversión: Instant Rollback a
+  `dpl_FVikSVBPGnZNueGD8QhfKKrxbSN9`. Verificado: VINKA ATS, VINKA Empleo y la portada general de producción sirven
+  `index-CbZ8fHrj.js` (igual a la compilación local de producción) sin franja y con su portada de siempre; el simulador sirve
+  `index-CUdJ4JsB.js` con franja y portada ATS. Sin errores JS, en celular y escritorio.
+- Migración de las 9 funciones: rama `fix/sincroniza-funciones-produccion` (no aplicada, no fusionada). Una base nueva desde
+  las migraciones queda con las 466 funciones idénticas a producción (huella 2f18c6a1); SQL 21/21.
+- Consumo: no verificable desde aquí.
