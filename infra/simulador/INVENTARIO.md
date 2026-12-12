@@ -3,7 +3,7 @@
 Generado con `node infra/simulador/inventario.cjs` (no editar a mano). Excluye VINKA Empleo solo en el sentido de que el
 simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan todas para que se sepa cuáles evitar.
 
-- Rutas: 97 · Funciones RPC usadas por la web: 232 · Tablas leídas directamente: 40 · Selectores `data-testid`: 24
+- Rutas: 98 · Funciones RPC usadas por la web: 234 · Tablas leídas directamente: 40 · Selectores `data-testid`: 28
 - Selectores estables: `data-testid` en kebab-case por área (`admin-privacy-item`, `load-error`, `sim-banner`). Para pedir uno nuevo, abrir un issue `necesita-gancho`.
 - Preferir selectores por rol y texto visible (getByRole, getByText) cuando no exista `data-testid`; los textos de la app están en español de Chile.
 
@@ -52,6 +52,7 @@ simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan 
 | `/sugerencias` | WithNav | administración de VINKA |
 | `/solicitudes-datos` | WithNav | administración de VINKA |
 | `/informes-simulacion` | WithNav | administración de VINKA |
+| `/conversacion-asistentes` | WithNav | administración de VINKA |
 | `/cuenta` | WithNav | administración de VINKA |
 | `/admin` | Navigate | administración de VINKA |
 | `/avisos` | Notifications | administración de VINKA |
@@ -332,6 +333,8 @@ simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan 
 | `set_job_pick_status` | components/Dossier.jsx |
 | `set_member_role` | pages/company/TeamPages.jsx |
 | `set_show_online` | components/Presence.jsx |
+| `sim_chat_list` | pages/admin/SimChat.jsx |
+| `sim_chat_post_christian` | pages/admin/SimChat.jsx |
 | `stage_times` | pages/company/Reports.jsx |
 | `stop_promotion` | pages/candidate/Visibility.jsx, pages/company/Promote.jsx |
 | `subject_detail` | pages/company/CandidateDetail.jsx, pages/company/Compare.jsx |
@@ -415,7 +418,11 @@ simulador no debe usar las pantallas de postulantes con cuenta; aquí se listan 
 | `privacy-loading` | pages/Account.jsx |
 | `privacy-notice` | components/StatusLink.jsx |
 | `sim-banner` | components/SimBanner.jsx |
+| `sim-chat` | pages/admin/SimChat.jsx |
+| `sim-chat-item` | pages/admin/SimChat.jsx |
+| `sim-chat-list` | pages/admin/SimChat.jsx |
 | `sim-reports` | pages/admin/SimReports.jsx |
+| `sim-shortcuts` | pages/admin/Admin.jsx |
 | `tus-datos` | pages/PublicStatus.jsx |
 | `video-consent` | pages/candidate/ProfileSteps.jsx |
 | `video-consent-pending` | pages/candidate/ProfileSteps.jsx |

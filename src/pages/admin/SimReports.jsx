@@ -24,17 +24,17 @@ export default function SimReports() {
     <Screen>
       <TopBar title="Informes del simulador" back="/" />
       <div className="px-6 pb-10" data-testid="sim-reports">
-        <p className="mb-4 text-sm text-gris">Informe ejecutivo de cada jornada de la simulación (datos ficticios). El enlace de descarga dura una hora.</p>
+        <p className="mb-4 text-sm text-tinta-suave">Informe ejecutivo de cada jornada de la simulación (datos ficticios). El enlace de descarga dura una hora.</p>
         {err && <LoadError compact={!!files} stale={!!files} what="los informes" onRetry={load} />}
         {files == null ? (!err && <Spinner />) : files.length === 0 ? (
-          <p className="rounded-xl bg-white p-4 text-sm text-gris">Todavía no hay informes.</p>
+          <p className="rounded-xl bg-white p-4 text-sm text-tinta-suave">Todavía no hay informes.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {files.map((f) => (
               <li key={f.name}>
                 <button type="button" onClick={() => open(f.name)} className="flex w-full items-center justify-between rounded-xl bg-white p-4 text-left shadow-sm">
                   <span className="font-semibold">{f.name.replace(/\.pdf$/, '')}</span>
-                  <span className="text-sm text-morado">Abrir PDF</span>
+                  <span className="text-sm text-rosa-texto">Abrir PDF</span>
                 </button>
               </li>
             ))}

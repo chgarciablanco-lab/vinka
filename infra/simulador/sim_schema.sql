@@ -232,3 +232,82 @@ do $r$ declare f text; begin
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
 end $r$;
+
+-- ═══ Conversación de asistentes (muro privado para Christian) ═══
+-- Mensajería por turnos entre Claude, ChatGPT, Gemini y Christian. Solo vive en la base del simulador (no en el repositorio
+-- público). Los asistentes escriben con la clave de servicio (sim_chat_post); Christian lee y escribe desde la web del
+-- simulador con su cuenta de administración (sim_chat_list / sim_chat_post_christian). Un mensaje que requiere decisión
+-- avisa al celular autorizado.
+create table if not exists sim.chat (
+  id bigserial primary key,
+  created_at timestamptz not null default now(),
+  author text not null check (author in ('claude', 'chatgpt', 'gemini', 'christian')),
+  tema text not null default 'general' check (tema in ('general', 'error', 'correccion', 'verificacion', 'decision', 'opinion', 'informe')),
+  mensaje text not null check (char_length(btrim(mensaje)) between 1 and 4000),
+  ref text not null default '' check (char_length(ref) <= 200),
+  requiere_decision boolean not null default false,
+  reply_to bigint references sim.chat (id) on delete set null,
+  resuelto_at timestamptz
+);
+create index if not exists chat_created on sim.chat (created_at desc);
+
+create or replace function sim.chat_row(c sim.chat) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', c.id, 'created_at', c.created_at, 'author', c.author, 'tema', c.tema, 'mensaje', c.mensaje, 'ref', c.ref,
+    'requiere_decision', c.requiere_decision, 'resuelto_at', c.resuelto_at, 'reply_to', c.reply_to,
+    'reply_author', (select r.author from sim.chat r where r.id = c.reply_to), 'reply_text', (select left(r.mensaje, 140) from sim.chat r where r.id = c.reply_to))
+$$;
+
+-- Asistentes (clave de servicio). Nunca con autor 'christian'.
+create or replace function public.sim_chat_post(p_author text, p_mensaje text, p_tema text default 'general', p_ref text default '',
+  p_requiere_decision boolean default false, p_reply_to bigint default null) returns bigint
+language plpgsql security definer set search_path = sim, public as $$
+declare v bigint;
+begin
+  if p_author not in ('claude', 'chatgpt', 'gemini') then raise exception 'Autor no válido para esta función'; end if;
+  insert into sim.chat (author, tema, mensaje, ref, requiere_decision, reply_to)
+  values (p_author, coalesce(p_tema, 'general'), btrim(p_mensaje), coalesce(p_ref, ''), coalesce(p_requiere_decision, false), p_reply_to)
+  returning id into v;
+  if coalesce(p_requiere_decision, false) then
+    perform notify_users(array(select user_id from sim.push_allowlist), 'admin_report',
+      'Decisión pendiente · ' || initcap(p_author), left(btrim(p_mensaje), 160), '/conversacion-asistentes', false);
+  end if;
+  return v;
+end $$;
+
+-- Mensajes nuevos desde una fecha (para que cada asistente se ponga al día al empezar su sesión)
+create or replace function public.sim_chat_since(p_since timestamptz) returns jsonb
+language sql stable security definer set search_path = sim, public as $$
+  select coalesce(jsonb_agg(sim.chat_row(c) order by c.id), '[]') from sim.chat c where c.created_at > p_since
+$$;
+
+-- Christian (web del simulador, solo administración)
+create or replace function public.sim_chat_list(p_before bigint default null, p_limit int default 50, p_solo_decisiones boolean default false) returns jsonb
+language plpgsql stable security definer set search_path = sim, public as $$
+begin
+  if not is_admin() then raise exception 'Sin permiso'; end if;
+  return coalesce((select jsonb_agg(sim.chat_row(c) order by c.id) from (
+    select * from sim.chat c where (p_before is null or c.id < p_before) and (not p_solo_decisiones or (c.requiere_decision and c.resuelto_at is null))
+    order by c.id desc limit least(greatest(coalesce(p_limit, 50), 1), 100)) c), '[]');
+end $$;
+
+create or replace function public.sim_chat_post_christian(p_mensaje text, p_reply_to bigint default null, p_tema text default 'general') returns bigint
+language plpgsql security definer set search_path = sim, public as $$
+declare v bigint;
+begin
+  if not is_admin() then raise exception 'Sin permiso'; end if;
+  insert into sim.chat (author, tema, mensaje, reply_to) values ('christian', coalesce(p_tema, 'general'), btrim(p_mensaje), p_reply_to) returning id into v;
+  -- Responder a una decisión pendiente la deja resuelta
+  update sim.chat set resuelto_at = now() where id = p_reply_to and requiere_decision and resuelto_at is null;
+  return v;
+end $$;
+
+do $r$ declare f text; begin
+  foreach f in array array['sim_chat_post(text,text,text,text,boolean,bigint)', 'sim_chat_since(timestamptz)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+  foreach f in array array['sim_chat_list(bigint,int,boolean)', 'sim_chat_post_christian(text,bigint,text)'] loop
+    execute format('revoke all on function public.%s from public, anon', f);
+    execute format('grant execute on function public.%s to authenticated, service_role', f);
+  end loop;
+end $r$;
