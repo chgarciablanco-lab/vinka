@@ -307,11 +307,17 @@ async function screen(browser, event, save) {
       await page.waitForURL((u) => u.pathname !== path)
     } else if (type === 'tablero')
       await page.getByText(job.title, { exact: false }).first().waitFor()
-    else
+    else if (type === 'retorno') {
+      // El menú de escritorio también contiene «Vacantes» en móvil.
+      await page.getByRole('heading', {
+        level: 2, name: 'Vacantes', exact: true,
+      }).waitFor()
       await page
-        .getByText(/vacantes/i)
-        .first()
+        .getByRole('combobox', { name: 'Ordenar vacantes' })
+        .or(page.getByText('Crea tu primera vacante', { exact: true }))
         .waitFor()
+      if (new URL(page.url()).pathname !== path) throw Error('ruta de retorno')
+    } else throw Error('pantalla desconocida')
     if (
       new URL(page.url()).pathname === '/ingresar' ||
       blocked ||

@@ -41,3 +41,4 @@ node tests/sim/flows.cjs
 - Requiere las 8 comprobaciones de aislamiento y la reserva del motor. No necesita `SIM_START` ni `SIM_SEED`; sí `SIM_ENABLED=AUTORIZADO` y `SIM_COMMIT` igual al SHA ejecutado.
 - Resultado privado: `informes/ensayo-AAAA-MM-DD.pdf`, `evidencias/ensayo-AAAA-MM-DD.json` y capturas en `evidencias/ensayo/AAAA-MM-DD/`. El registro público de Actions solo muestra conteos.
 - Antes de los 30 días se borran sus datos con `infra/simulador/limpiar_ensayo.sql` (transacción, solo simulador, se niega si ya hay corridas), con autorización de Christian.
+- Si falla un retorno del Día 0, volver a lanzar la fase ensayo bajo la reserva permite un solo segundo intento de esa lectura. Se conservan los detalles del primer intento. Las acciones terminadas u omitidas no se repiten. Una acción iniciada, una escritura fallida o un segundo fallo requieren revisión manual. La campaña mensual no usa esta excepción.

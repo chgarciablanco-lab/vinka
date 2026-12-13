@@ -34,7 +34,16 @@ async function once(call, e, run, execute) {
     p_action: e.type,
     p_method: ui.includes(e.type) ? 'navegador' : 'api',
   })
-  if (!r.new) return ['terminada', 'omitida'].includes(r.status)
+  // Solo el retorno del ensayo es una lectura que podemos repetir sin
+  // reconciliar escrituras. Se reintenta al relanzar el ensayo bajo reserva.
+  if (!r.new) {
+    if (['terminada', 'omitida'].includes(r.status)) return true
+    if (
+      run !== null || e.day !== 0 || e.type !== 'retorno' ||
+      r.status !== 'fallida' || r.attempts !== 1
+    ) return false
+    if ((await call('sim_journal_retry', { p_key })) !== 2) return false
+  }
   const files = [],
     start = Date.now()
   let result, error
@@ -55,7 +64,10 @@ async function once(call, e, run, execute) {
       : result?.no_evaluable
         ? 'omitida'
         : 'terminada',
-    p_detail: { ...result, files, ms: Date.now() - start },
+    p_detail: {
+      ...result, files, ms: Date.now() - start,
+      ...(!r.new ? { primer_intento: r.detail } : {}),
+    },
     p_error: error || null,
   })
   return !error

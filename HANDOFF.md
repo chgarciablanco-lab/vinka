@@ -132,3 +132,8 @@ Nada sensible: el repositorio es público.
 - Con autorización de Christian («Comienza con el día 0» → «Si»): integradas en la rama las funciones de mínimo privilegio de infra/simulacion y agregada la fase `ensayo` (sim/ensayo.cjs). Cohorte desechable «SIM ENSAYO», día 0, sin corridas en sim.runs, se niega si la campaña ya empezó; informe privado ensayo-AAAA-MM-DD.pdf. Pruebas core 17/17 (2 nuevas), browser 6/6, flows 14/14, npm test 57/57.
 - `infra/simulador/limpiar_ensayo.sql`: borrado transaccional de la cohorte del ensayo, probado en copia local (borra solo el ensayo, conserva datos del mes, se niega con corridas). No ejecutado: requiere autorización.
 - Para ChatGPT: revisar sim/ensayo.cjs y el cambio en run.cjs (fase `ensayo` en sim.yml). Para Christian: variables SIM_COMMIT y SIM_ENABLED, y disparo manual. Unos 50 minutos; cuota no verificable.
+
+### 2026-12-13 · 01:54 Chile · ChatGPT · sim/motor-ats
+- Reproduje a 390 px el tiempo agotado en retorno. Playwright encontraba el enlace oculto del menú en vez del panel. Ahora valida el encabezado, el listado o estado vacío y la ruta esperada.
+- Al relanzar el ensayo solo el retorno fallido admite un segundo intento, conservando el detalle anterior. Sin cambios en las reglas mensuales.
+- Local con servicios simulados, 19 pruebas del motor, 6 vistas, 22 pasos de navegador y 57 pruebas de aplicación correctos. Sin reejecutar el ensayo integrado. Pendiente revisión independiente y validar con el SHA nuevo antes del mes. Unos 2 minutos, consumo no verificable.
