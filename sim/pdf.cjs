@@ -1,6 +1,35 @@
 const { jsPDF } = require('jspdf')
 const models = ['chatgpt', 'claude', 'gemini']
-function pdf(m, history, opinions, rows, day) {
+function week(history, day) {
+  const n = Math.min(7, day)
+  const last = history.at(-1)?.jornada
+  const rows = last
+    ? history.filter(
+        (x) => x.jornada >= require('./plan.cjs').dateAt(last, 1 - n),
+      )
+    : []
+  function total(k) {
+    const vals = rows
+      .map((x) => x.datos?.[k])
+      .filter((v) => Number.isSafeInteger(v) && v >= 0)
+    return (
+      (vals.length ? vals.reduce((a, b) => a + b, 0) : 'N/E') +
+      ' (' +
+      vals.length +
+      '/' +
+      n +
+      (n === 1 ? ' día)' : ' días)')
+    )
+  }
+  return (
+    (n === 1 ? 'Hoy' : 'Últimos ' + n + ' días') +
+    ' · CV ingresados ' +
+    total('cv_dia') +
+    ' · Procesos nuevos ' +
+    total('procesos_nuevos_dia')
+  )
+}
+function pdf(m, history, opinions, rows, day, gemini = 'sin información') {
   const d = new jsPDF(),
     navy = '#142D46',
     teal = '#006C65'
@@ -41,7 +70,7 @@ function pdf(m, history, opinions, rows, day) {
     true,
   )
   text(
-    rows.length +
+    rows.filter((r) => r.status !== 'sin ejecutar').length +
       ' acciones registradas   /   ' +
       (m.usuarios_activos_dia || 0) +
       ' usuarios activos   /   ' +
@@ -118,10 +147,27 @@ function pdf(m, history, opinions, rows, day) {
     }
     y += 2
   }
+  para(week(history, day), true)
+  para(
+    'IA de Vinka simulada. Costos de uso real y cuotas personales restantes no evaluables. Objetivo de uso por asistente 80 % Vinka y 20 % personal.',
+  )
+  if (!opinions.some((x) => x.assistant === 'gemini'))
+    para('Gemini · ' + gemini)
+  const missing = rows.filter((r) => r.status === 'sin ejecutar').length
+  const recovered = rows.filter((r) => r.detail?.conciliada).length
+  para(
+    'Sin ejecutar: ' +
+      missing +
+      '   /   Pendientes de conciliación: ' +
+      (failed.length - missing) +
+      '   /   Conciliadas: ' +
+      recovered,
+    true,
+  )
   for (const action of new Set(rows.map((r) => r.action))) {
     const group = rows.filter((r) => r.action === action)
     const ms = group
-      .filter((r) => r.status === 'terminada')
+      .filter((r) => r.status === 'terminada' && !r.detail?.conciliada)
       .map((r) => r.detail?.ms)
       .filter(Number.isFinite)
       .sort((a, b) => a - b)
@@ -183,4 +229,4 @@ function pdf(m, history, opinions, rows, day) {
   }
   return Buffer.from(d.output('arraybuffer'))
 }
-module.exports = { pdf }
+module.exports = { pdf, week }

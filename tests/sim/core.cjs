@@ -290,3 +290,44 @@ test('ensayo: controles, campaña no iniciada, sin corrida mensual e informe pri
   await assert.rejects(correr(c.deps))
   assert.ok(!c.calls.includes('sim_lock'))
 })
+
+test('repetir el Día 0 solo reintenta un retorno fallido una vez', async () => {
+  const { events } = require('../../sim/ensayo.cjs').ensayo('2026-12-13')
+  const previous = { files: ['fallo.png'], ms: 13944 }
+  const retried = [], executed = []
+  let finish
+  const call = async (name, args) => {
+    if (name === 'sim_journal_begin') {
+      const failed = args.p_actor === 'e902' && args.p_action === 'retorno'
+      return { new: false, status: failed ? 'fallida' : 'terminada', attempts: 1, detail: previous }
+    }
+    if (name === 'sim_journal_retry') {
+      retried.push(args.p_key)
+      return 2
+    }
+    assert.equal(name, 'sim_journal_finish')
+    finish = args
+  }
+  for (const e of events) {
+    assert.ok(await once(call, e, null, async () => { executed.push(e.key) }))
+  }
+  assert.deepEqual(executed, ['0:e902:retorno:0'])
+  assert.deepEqual(retried, executed)
+  assert.equal(finish.p_status, 'terminada')
+  assert.deepEqual(finish.p_detail.primer_intento, previous)
+})
+test('no reintentar escrituras, acciones ambiguas, segundos fallos ni el mes', async () => {
+  for (const [type, day, status, attempts] of [
+    ['alta', 0, 'fallida', 1],
+    ['contratar', 0, 'fallida', 1],
+    ['retorno', 0, 'iniciada', 1],
+    ['retorno', 0, 'fallida', 2],
+    ['retorno', 1, 'fallida', 1],
+  ]) {
+    const call = async name => {
+      assert.equal(name, 'sim_journal_begin')
+      return { new: false, status, attempts }
+    }
+    assert.equal(await once(call, { ...p.events[0], type, day }, day ? 'run' : null, assert.fail), false)
+  }
+})

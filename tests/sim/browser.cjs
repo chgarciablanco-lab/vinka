@@ -11,9 +11,14 @@ assertSimulator({ ...process.env, SIM_SUPABASE_URL: db })
     executablePath: process.env.SIM_CHROME || '/usr/bin/chromium',
   })
   try {
-    for (const width of [360, 390, 1440]) {
+    for (const [width, height] of [
+      [360, 900],
+      [390, 900],
+      [390, 844],
+      [1440, 900],
+    ]) {
       const page = await browser.newPage({
-        viewport: { width, height: 900 },
+        viewport: { width, height },
         serviceWorkers: 'block',
       })
       page.setDefaultTimeout(5000)
@@ -44,6 +49,26 @@ assertSimulator({ ...process.env, SIM_SUPABASE_URL: db })
             () => document.documentElement.scrollWidth <= innerWidth + 1,
           ),
         )
+        if (
+          route === '/' &&
+          process.env.SIM_COVERS &&
+          (height === 844 || width === 1440)
+        ) {
+          assert.equal(page.url(), web + '/')
+          await page.evaluate(() => document.fonts.ready)
+          await page
+            .locator('#splash')
+            .waitFor({ state: 'detached', timeout: 9000 })
+          await page.screenshot({
+            path: path.join(
+              process.env.SIM_COVERS,
+              'portada-' + width + '.png',
+            ),
+            mask: [
+              page.locator('input,textarea,a[href^="mailto:"],a[href^="tel:"]'),
+            ],
+          })
+        }
         console.log(width, route, 'OK')
       }
       await page.close()

@@ -39,6 +39,7 @@ const user = {
       }
       const rows = [],
         jobs = []
+      let empty = false
       const fake = {
         newContext: async (opts) => {
           const ctx = await browser.newContext(opts)
@@ -87,7 +88,7 @@ const user = {
                     terms_accepted_at: '2026-01-01',
                   },
                 ],
-                jobs: [{ ...jobs[0], ...job }],
+                jobs: empty ? [] : [{ ...jobs[0], ...job }],
                 external_applicants: rows,
                 job_pipeline: { job, cards: [] },
               }
@@ -115,6 +116,22 @@ const user = {
           return ctx
         },
       }
+      for (const size of [70, 90, 10]) {
+        const result = await screen(
+          fake,
+          { actor: { ...actor, device: size }, type: 'retorno' },
+          async (tag, bytes) => {
+            if (tag === 'fallo') fs.writeFileSync('/tmp/retorno-fallo.png', bytes)
+          },
+        )
+        assert.equal(result.path, actor.kind === 'consultora' ? '/vacantes' : '/')
+        assert.equal(result.size.width, size === 70 ? 390 : size === 90 ? 360 : 1440)
+        console.log(actor.kind, 'retorno', result.size.width, 'OK')
+      }
+      empty = true
+      await screen(fake, { actor, type: 'retorno' }, async () => {})
+      console.log(actor.kind, 'retorno sin vacantes OK')
+      empty = false
       for (const type of [
         'proceso',
         'importar',

@@ -1,5 +1,28 @@
 name: Vinka ATS - ensayo controlado
 on:
+  push:
+    branches: [sim/motor-ats]
+  schedule:
+    - cron: '30,45 7 * * *'
+      timezone: America/Santiago
+    - cron: '3 8 * * *'
+      timezone: America/Santiago
+    - cron: '15 9 * * *'
+      timezone: America/Santiago
+    - cron: '35 8 * * *'
+      timezone: America/Santiago
+    - cron: '5 9 * * *'
+      timezone: America/Santiago
+    - cron: '5,35 11 * * *'
+      timezone: America/Santiago
+    - cron: '35 14 * * *'
+      timezone: America/Santiago
+    - cron: '5 15 * * *'
+      timezone: America/Santiago
+    - cron: '5,35 17 * * *'
+      timezone: America/Santiago
+    - cron: '5 19 * * *'
+      timezone: America/Santiago
   workflow_dispatch:
     inputs:
       fase:
@@ -13,39 +36,81 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sim-ats
+  group: sim-ats-${{ github.event_name == 'push' && 'checks' || 'run' }}
   cancel-in-progress: false
 jobs:
   sim:
+    if: github.event_name != 'schedule' || vars.SIM_MONTH_ENABLED != '' || vars.SIM_DRY_RUN == 'PRUEBA'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      FASE: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && vars.SIM_DRY_RUN == 'PRUEBA')) && 'verificar' || github.event_name == 'schedule' && 'auto' || inputs.fase }}
+      SIM_CRON: ${{ github.event.schedule }}
+      SIM_ENABLED: ${{ vars.SIM_ENABLED }}
+      SIM_MONTH_ENABLED: ${{ vars.SIM_MONTH_ENABLED }}
+      SIM_COMMIT: ${{ vars.SIM_COMMIT }}
+      SIM_START: ${{ vars.SIM_START }}
+      SIM_SEED: ${{ vars.SIM_SEED }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'schedule' && 'refs/heads/sim/motor-ats' || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
+      - name: Comprobar autorización y fijar el código antes de usar secretos
+        if: env.FASE != 'verificar'
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SIM_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SIM_COMMIT requiere el SHA completo"; exit 1; }
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$SIM_MONTH_ENABLED" == AUTORIZADO ]]
+            git merge-base --is-ancestor "$SIM_COMMIT" HEAD || { echo "::error::Versión ajena al historial del motor"; exit 1; }
+            git checkout --detach "$SIM_COMMIT"
+          else
+            [[ "$GITHUB_REF" == refs/heads/sim/motor-ats && "$GITHUB_SHA" == "$SIM_COMMIT" ]] || { echo "::error::Rama o versión no aprobada"; exit 1; }
+            case "$FASE" in
+              ensayo) [[ "$SIM_ENABLED" == AUTORIZADO ]] ;;
+              actividad|cierre|auto) [[ "$SIM_MONTH_ENABLED" == AUTORIZADO ]] ;;
+              *) exit 1 ;;
+            esac
+          fi
+          [[ "$(git rev-parse HEAD)" == "$SIM_COMMIT" && -f sim/schedule.cjs ]]
+      - name: Comprobar horario sin abrir el mes
+        if: github.event_name == 'schedule' && env.FASE == 'verificar'
+        run: |
+          test -z "$SIM_MONTH_ENABLED"
+          node -e "if (!require('./sim/schedule.cjs').windows.has(process.env.SIM_CRON)) process.exit(1)"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --ignore-scripts && npm ci --prefix sim --ignore-scripts
-      - run: node --test tests/sim/core.cjs
+      - run: node --test tests/sim/automation.cjs tests/sim/core.cjs tests/sim/gemini.cjs
       - run: npm run build && node tests/sim/browser.cjs && node tests/sim/flows.cjs
         env:
           VITE_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co
           VITE_SUPABASE_ANON_KEY: sim-local-only
+          SIM_COVERS: ${{ runner.temp }}/portadas
           SIM_CHROME: /usr/bin/google-chrome
-      - name: Solo tras autorización, en la rama y versión aprobadas
-        if: inputs.fase != 'verificar' && vars.SIM_ENABLED == 'AUTORIZADO' && github.sha == vars.SIM_COMMIT && github.ref == 'refs/heads/sim/motor-ats'
+      - name: Prueba gratuita única de Gemini
+        if: github.event_name == 'push' && github.ref == 'refs/heads/sim/motor-ats' && github.event.before == '7aac71c41e95ad80e6ea6193f3e7efb2ba5f3def' && github.run_attempt == '1'
+        run: node tests/sim/prueba-gemini.cjs
+        env:
+          SIM_COVERS: ${{ runner.temp }}/portadas
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - name: Ejecutar la fase autorizada
+        if: github.event_name != 'push' && env.FASE != 'verificar'
         run: node sim/run.cjs "$FASE"
         env:
-          FASE: ${{ inputs.fase }}
+          SIM_COVERS: ${{ runner.temp }}/portadas
+          SIM_GEMINI_FREE: ${{ vars.SIM_GEMINI_FREE }}
+          GEMINI_API_KEY: ${{ vars.SIM_GEMINI_FREE == 'CONFIRMADO' && (env.FASE == 'cierre' || env.FASE == 'auto') && secrets.GEMINI_API_KEY || '' }}
           SIM_SLOT: ${{ inputs.franja }}
-          SIM_ENABLED: ${{ vars.SIM_ENABLED }}
-          SIM_START: ${{ vars.SIM_START }}
-          SIM_SEED: ${{ vars.SIM_SEED }}
-          SIM_COMMIT: ${{ vars.SIM_COMMIT }}
           SIM_EXPECTED_REF: invhedpvxkjdykyobgon
           SIM_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co
           SIM_WEB_URL: https://vinka-web-ecru.vercel.app
           SIM_PASSWORD_SEED: ${{ secrets.SIM_PASSWORD_SEED }}
           SIM_SERVICE_ROLE_KEY: ${{ secrets.SIM_SERVICE_ROLE_KEY }}
           SIM_ANON_KEY: ${{ secrets.SIM_ANON_KEY }}
+      - if: failure()
+        run: echo "::error::Falló el simulador. Revisar el paso fallido y conciliar las acciones pendientes antes de repetir escrituras."

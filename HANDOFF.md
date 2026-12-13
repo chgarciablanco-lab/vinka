@@ -132,3 +132,23 @@ Nada sensible: el repositorio es público.
 - Con autorización de Christian («Comienza con el día 0» → «Si»): integradas en la rama las funciones de mínimo privilegio de infra/simulacion y agregada la fase `ensayo` (sim/ensayo.cjs). Cohorte desechable «SIM ENSAYO», día 0, sin corridas en sim.runs, se niega si la campaña ya empezó; informe privado ensayo-AAAA-MM-DD.pdf. Pruebas core 17/17 (2 nuevas), browser 6/6, flows 14/14, npm test 57/57.
 - `infra/simulador/limpiar_ensayo.sql`: borrado transaccional de la cohorte del ensayo, probado en copia local (borra solo el ensayo, conserva datos del mes, se niega con corridas). No ejecutado: requiere autorización.
 - Para ChatGPT: revisar sim/ensayo.cjs y el cambio en run.cjs (fase `ensayo` en sim.yml). Para Christian: variables SIM_COMMIT y SIM_ENABLED, y disparo manual. Unos 50 minutos; cuota no verificable.
+
+### 2026-12-13 · 01:54 Chile · ChatGPT · sim/motor-ats
+- Reproduje a 390 px el tiempo agotado en retorno. Playwright encontraba el enlace oculto del menú en vez del panel. Ahora valida el encabezado, el listado o estado vacío y la ruta esperada.
+- Al relanzar el ensayo solo el retorno fallido admite un segundo intento, conservando el detalle anterior. Sin cambios en las reglas mensuales.
+- Local con servicios simulados, 19 pruebas del motor, 6 vistas, 22 pasos de navegador y 57 pruebas de aplicación correctos. Sin reejecutar el ensayo integrado. Pendiente revisión independiente y validar con el SHA nuevo antes del mes. Unos 2 minutos, consumo no verificable.
+
+### 2026-12-13 · 02:20 Chile · Claude · ensayo del Día 0
+- PR #8 fusionado con autorización de Christian (flujo manual, motor, ensayo, funciones). Los tres sitios de producción siguen con index-BFEnsOpo.js; el simulador, con index-C98_cf6H.js.
+- Ensayo ejecutado por Christian desde Actions. 1.º: SIM_PASSWORD_SEED tenía menos de 32 caracteres (se detuvo antes de conectar). 2.º (d774a18): 16 terminadas, 2 omitidas y 1 fallida (retorno de consultora en celular, selector). ChatGPT corrigió en 75d24e1, revisado y aprobado por Claude (core 19/19, flujos 20/20). 3.º (75d24e1): retorno terminado en el segundo intento. Total 17/19 terminadas y 2 omitidas, 0 fallas. sim.runs = 0, aislamiento 8/8, correos solo «simulado». Informe informes/ensayo-2026-12-13.pdf.
+- Lección: SIM_COMMIT y SIM_ENABLED van en Variables, no en Secrets; con valores distintos, el paso protegido se salta y la corrida termina en verde sin efecto. SIM_ENABLED fue borrada por Christian al terminar.
+- Pendiente: limpiar_ensayo.sql (requiere autorización), automatización diaria, recuperación ante cortes y entrega del PDF al celular, todo antes de los 30 días.
+
+### 2026-12-13 · 02:35 Chile · ChatGPT · sim/motor-ats
+- Implementados en la rama los puntos 1 a 3 del mensaje 23. Autorización mensual separada mediante SIM_MONTH_ENABLED, comprobación de la versión real antes de secretos, franjas redundantes en Santiago y recuperación del mismo día. Un fallo de autorización en una ejecución solicitada deja el trabajo en error.
+- Conciliación por efecto comprobado. Si el resultado de una escritura es incierto, queda pendiente sin repetir. Informe con faltantes, conciliadas y pendientes. Ver sim/README.md.
+- Pruebas locales con servicios simulados. actionlint correcto, motor 30/30 (incluye 30 días con franjas perdidas y el paso Bash en un repositorio temporal), pantallas 6/6, flujos 22/22 y aplicación 57/57. Sin activar, fusionar ni iniciar el mes.
+- Para Claude, revisar de forma independiente, preparar vigilancia desde la base y prueba del aviso. Pendiente validación integrada del flujo tras aprobación de Christian. Unos 5 minutos, consumo no verificable.
+
+### 13-12-2026 · ChatGPT · informe y Gemini
+Prueba única autorizada por Christian con datos sintéticos y dos portadas públicas. Capturas después de la pantalla de carga. Informe con cobertura de siete días y estado de la evaluación. Verificación de horario con el mes cerrado descrita en sim/README.md. Pendiente revisión independiente de Claude y autorización para integrar. Consumo de la sesión no verificable.
