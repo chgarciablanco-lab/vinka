@@ -391,3 +391,100 @@ do $r$ declare f text; begin
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
 end $r$;
+
+-- ═══ Vigilancia desde la base (no depende de que GitHub arranque) ═══
+-- Durante los 30 días, revisa después de cada franja que exista una corrida terminada que la cubra (una franja posterior
+-- recupera las anteriores del mismo día) y avisa en la conversación si no. A las 10:00 vuelve a mirar el informe de la
+-- jornada anterior: si apareció tarde, avisa al celular; si sigue faltando, alerta al celular. Antes del inicio no hace nada.
+-- Inicio: el que fijan las corridas reales o, si aún no hay ninguna, private.config 'sim_inicio' (lo fija Claude al autorizar el mes).
+create table if not exists sim.avisos (
+  jornada date primary key,
+  enviado_at timestamptz not null default now(),
+  tipo text not null check (tipo in ('a_tiempo', 'tardio'))
+);
+alter table sim.avisos enable row level security;
+
+create or replace function sim.inicio() returns date language sql stable security definer set search_path = sim, public, private as $$
+  select coalesce(
+    (select min((started_at at time zone 'America/Santiago')::date - sim_day + 1) from sim.runs where sim_day between 1 and 30),
+    (select nullif(value, '')::date from private.config where key = 'sim_inicio'))
+$$;
+
+-- Día de la simulación para una fecha (null fuera de los 30 días o antes del inicio)
+create or replace function sim.dia(p_fecha date) returns int language sql stable as $$
+  select case when sim.inicio() is null then null
+              when p_fecha - sim.inicio() + 1 between 1 and 30 then p_fecha - sim.inicio() + 1 end
+$$;
+
+create or replace function sim.vigilar_franja(p_slot int) returns void language plpgsql security definer set search_path = sim, public as $$
+declare hoy date := (now() at time zone 'America/Santiago')::date; d int := sim.dia(hoy); r sim.runs;
+begin
+  if d is null or p_slot not between 0 and 3 then return; end if;
+  -- Corridas de hoy cuya franja (run_id = fecha-franja-…) es igual o posterior: cualquiera terminada cubre esta franja
+  if exists (select 1 from sim.runs where sim_day = d and status = 'terminada'
+             and split_part(substr(run_id, 12), '-', 1) ~ '^[0-3]$' and split_part(substr(run_id, 12), '-', 1)::int >= p_slot) then
+    return;
+  end if;
+  select * into r from sim.runs where sim_day = d and split_part(substr(run_id, 12), '-', 1) ~ '^[0-3]$'
+    and split_part(substr(run_id, 12), '-', 1)::int >= p_slot order by started_at desc limit 1;
+  perform public.sim_chat_post('claude',
+    'Alerta automática (vigilancia de la base): la franja ' || p_slot || ' del día ' || d || ' (' || to_char(hoy, 'DD-MM-YYYY') || ') ' ||
+    case when r.run_id is null then 'no tiene ninguna corrida registrada: GitHub no arrancó o el flujo se detuvo antes de empezar.'
+         when r.status = 'en_curso' then 'sigue en curso desde las ' || to_char(r.started_at at time zone 'America/Santiago', 'HH24:MI') || '.'
+         else 'terminó como «' || r.status || '». Hay acciones por conciliar antes de repetir escrituras.' end ||
+    ' La próxima franja recupera lo pendiente del mismo día si es seguro.', 'error', 'franja ' || p_slot || ' · día ' || d, false);
+end $$;
+
+-- Aviso a las 08:30: igual que antes, pero deja constancia de lo enviado
+create or replace function sim.aviso_informe() returns void language plpgsql security definer set search_path = sim, public, storage as $$
+declare j date := (now() at time zone 'America/Santiago')::date - 1;
+begin
+  if not exists (select 1 from sim.runs) and sim.dia(j) is null then return; end if;   -- antes del Día 1 no hay nada que avisar
+  if exists (select 1 from storage.objects where bucket_id = 'informes' and name = to_char(j, 'YYYY-MM-DD') || '.pdf') then
+    perform public.sim_notify_report(j);
+    insert into sim.avisos (jornada, tipo) values (j, 'a_tiempo') on conflict (jornada) do nothing;
+  else
+    perform public.sim_chat_post('claude', 'Alerta automática: a las 08:30 no estaba el informe PDF de la jornada del ' || to_char(j, 'DD-MM-YYYY') ||
+      '. La simulación sigue; a las 10:00 se vuelve a revisar y se avisa al celular.', 'informe', to_char(j, 'YYYY-MM-DD'), false);
+  end if;
+end $$;
+
+-- 10:00: segunda revisión del informe de ayer
+create or replace function sim.aviso_tardio() returns void language plpgsql security definer set search_path = sim, public, storage as $$
+declare j date := (now() at time zone 'America/Santiago')::date - 1;
+begin
+  if sim.dia(j) is null or exists (select 1 from sim.avisos where jornada = j) then return; end if;
+  if exists (select 1 from storage.objects where bucket_id = 'informes' and name = to_char(j, 'YYYY-MM-DD') || '.pdf') then
+    perform public.sim_notify_report(j, 'Informe del simulador (llegó tarde)');
+    insert into sim.avisos (jornada, tipo) values (j, 'tardio') on conflict (jornada) do nothing;
+  else
+    perform notify_users(array(select user_id from sim.push_allowlist), 'admin_report', 'Alerta del simulador',
+      'Falta el informe de la jornada del ' || to_char(j, 'DD-MM-YYYY') || '. Revisa la conversación de asistentes.', '/conversacion-asistentes', false);
+    perform public.sim_chat_post('claude', 'Alerta automática: a las 10:00 sigue sin aparecer el informe PDF de la jornada del ' ||
+      to_char(j, 'DD-MM-YYYY') || '. Avisé a Christian al celular. Hay que revisar la última corrida de cierre en GitHub Actions.',
+      'error', to_char(j, 'YYYY-MM-DD'), false);
+  end if;
+end $$;
+
+-- Prueba sin efectos: qué diría la vigilancia ahora (no publica nada)
+create or replace function public.sim_vigilancia_estado() returns jsonb
+language sql stable security definer set search_path = sim, public as $$
+  select jsonb_build_object('inicio', sim.inicio(), 'hoy', (now() at time zone 'America/Santiago')::date,
+    'dia', sim.dia((now() at time zone 'America/Santiago')::date),
+    'franjas_cubiertas', (select coalesce(jsonb_agg(distinct split_part(substr(run_id, 12), '-', 1)), '[]') from sim.runs
+       where status = 'terminada' and sim_day = sim.dia((now() at time zone 'America/Santiago')::date)),
+    'avisos', (select count(*) from sim.avisos))
+$$;
+revoke all on function public.sim_vigilancia_estado() from public, anon, authenticated;
+grant execute on function public.sim_vigilancia_estado() to service_role;
+revoke all on function sim.vigilar_franja(int), sim.aviso_tardio(), sim.inicio(), sim.dia(date) from public, anon, authenticated;
+
+-- Horarios en UTC (Chile UTC−3 en diciembre–enero): franja 0 a las 10:15, 1 a las 12:45, 2 a las 16:15, 3 a las 19:50; informe 10:00
+do $v$ begin
+  perform cron.unschedule(jobid) from cron.job where jobname in ('sim_vigilar_0', 'sim_vigilar_1', 'sim_vigilar_2', 'sim_vigilar_3', 'sim_aviso_tardio');
+  perform cron.schedule('sim_vigilar_0', '15 13 * * *', 'select sim.vigilar_franja(0)');
+  perform cron.schedule('sim_vigilar_1', '45 15 * * *', 'select sim.vigilar_franja(1)');
+  perform cron.schedule('sim_vigilar_2', '15 19 * * *', 'select sim.vigilar_franja(2)');
+  perform cron.schedule('sim_vigilar_3', '50 22 * * *', 'select sim.vigilar_franja(3)');
+  perform cron.schedule('sim_aviso_tardio', '0 13 * * *', 'select sim.aviso_tardio()');
+end $v$;
