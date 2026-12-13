@@ -311,3 +311,83 @@ do $r$ declare f text; begin
     execute format('grant execute on function public.%s to authenticated, service_role', f);
   end loop;
 end $r$;
+
+-- ═══ Comprobación de aislamiento por API (para el flujo programado, con la clave de servicio) ═══
+-- Las mismas 8 comprobaciones de verificar_aislamiento.sql. El flujo debe detenerse si alguna es false.
+create or replace function public.sim_isolation_check() returns jsonb
+language sql stable security definer set search_path = public, private as $$
+  with cfg as (select key, value from private.config), prod as (select 'jifhlhbntcfnvmcpbexo' ref)
+  select jsonb_agg(jsonb_build_object('comprobacion', c, 'ok', ok)) from (values
+    ('la base está marcada como simulador', coalesce((select value from cfg where key = 'entorno'), '') = 'simulador'),
+    ('ninguna configuración apunta a producción', not exists (select 1 from cfg, prod where cfg.value like '%' || prod.ref || '%' or cfg.value ~ '(vinka-alpha|vinka-ats|vinka-empleo)\.vercel\.app')),
+    ('las funciones Edge son las del propio simulador', coalesce((select value from cfg where key = 'notify_url'), '') like 'https://' || coalesce((select value from cfg where key = 'sim_ref'), '#') || '.supabase.co/%'),
+    ('correo en modo prueba', coalesce((select value from cfg where key = 'email_mode'), '') = 'prueba'),
+    ('sin clave del proveedor de correo', not exists (select 1 from cfg where key = 'resend_key')),
+    ('IA simulada y sin clave de IA', coalesce((select value from cfg where key = 'ai_mode'), '') = 'simulada' and not exists (select 1 from cfg where key = 'anthropic_key')),
+    ('ninguna tarea programada menciona producción', not exists (select 1 from cron.job, prod where command like '%' || prod.ref || '%')),
+    ('ninguna llamada HTTP pendiente hacia producción', not exists (select 1 from net.http_request_queue, prod where url like '%' || prod.ref || '%'))
+  ) t(c, ok)
+$$;
+revoke all on function public.sim_isolation_check() from public, anon, authenticated;
+grant execute on function public.sim_isolation_check() to service_role;
+
+-- ═══ Horario fijo de la jornada (no depende de que GitHub Actions corra a tiempo) ═══
+-- 23:30 Chile: cierre de la jornada (cifras congeladas). 08:30 Chile: aviso del informe si el PDF existe; si no, mensaje de
+-- alerta en la conversación de asistentes. Horario de verano de Chile (UTC−3), vigente durante toda la simulación de diciembre–enero.
+create or replace function sim.cierre_jornada() returns void language plpgsql security definer set search_path = sim, public as $$
+begin perform public.sim_close_day((now() at time zone 'America/Santiago')::date); end $$;
+create or replace function sim.aviso_informe() returns void language plpgsql security definer set search_path = sim, public, storage as $$
+declare j date := (now() at time zone 'America/Santiago')::date - 1;
+begin
+  if not exists (select 1 from sim.runs) then return; end if;          -- antes del Día 0 no hay nada que avisar
+  if exists (select 1 from storage.objects where bucket_id = 'informes' and name = to_char(j, 'YYYY-MM-DD') || '.pdf') then
+    perform public.sim_notify_report(j);
+  else
+    perform public.sim_chat_post('claude', 'Alerta automática: a las 08:30 no estaba el informe PDF de la jornada del ' || to_char(j, 'DD-MM-YYYY') ||
+      '. La simulación sigue; el informe se publicará en cuanto el flujo lo genere.', 'informe', to_char(j, 'YYYY-MM-DD'), false);
+  end if;
+end $$;
+do $j$ begin
+  perform cron.unschedule(jobid) from cron.job where jobname in ('sim_cierre_jornada', 'sim_aviso_informe');
+  perform cron.schedule('sim_cierre_jornada', '30 2 * * *', 'select sim.cierre_jornada()');   -- 23:30 Chile (UTC−3)
+  perform cron.schedule('sim_aviso_informe', '30 11 * * *', 'select sim.aviso_informe()');   -- 08:30 Chile (UTC−3)
+end $j$;
+
+-- ═══ Acceso del motor sin conexión directa a la base (mínimo privilegio) ═══
+-- El motor de ChatGPT usaba una conexión postgres (superusuario) solo para: las 8 comprobaciones, leer el registro de un día,
+-- comprobar la coherencia de semilla/fecha y un bloqueo de ejecución. Estas funciones lo reemplazan con la clave de servicio.
+create table if not exists sim.locks (name text primary key, owner text not null, expires_at timestamptz not null);
+
+create or replace function public.sim_lock(p_owner text, p_minutes int default 60, p_name text default 'motor') returns boolean
+language plpgsql security definer set search_path = sim, public as $$
+begin
+  delete from sim.locks where name = p_name and expires_at < now();
+  insert into sim.locks (name, owner, expires_at) values (p_name, p_owner, now() + make_interval(mins => least(greatest(p_minutes, 1), 240)))
+  on conflict (name) do nothing;
+  return exists (select 1 from sim.locks where name = p_name and owner = p_owner);
+end $$;
+create or replace function public.sim_unlock(p_owner text, p_name text default 'motor') returns void
+language sql security definer set search_path = sim, public as $$ delete from sim.locks where name = p_name and owner = p_owner $$;
+
+create or replace function public.sim_journal_day(p_day int) returns jsonb
+language sql stable security definer set search_path = sim, public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('key', key, 'status', status, 'detail', detail, 'action', action, 'error', error) order by started_at), '[]')
+  from sim.journal where sim_day = p_day
+$$;
+
+-- ¿Las ejecuciones previas usan la misma semilla y la misma fecha de inicio? (true = coherente)
+create or replace function public.sim_runs_consistent(p_seed bigint, p_start date) returns boolean
+language sql stable security definer set search_path = sim, public as $$
+  select not exists (select 1 from sim.runs where seed is distinct from p_seed
+    or (started_at at time zone 'America/Santiago')::date - sim_day + 1 <> p_start)
+$$;
+
+create or replace function public.sim_day_closed(p_jornada date) returns boolean
+language sql stable security definer set search_path = sim, public as $$ select exists (select 1 from sim.daily_stats where jornada = p_jornada) $$;
+
+do $r$ declare f text; begin
+  foreach f in array array['sim_lock(text,int,text)', 'sim_unlock(text,text)', 'sim_journal_day(int)', 'sim_runs_consistent(bigint,date)', 'sim_day_closed(date)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+end $r$;

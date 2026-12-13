@@ -85,6 +85,37 @@ Nada sensible: el repositorio es público.
   reintento, filtro, respuesta vinculada, accesibilidad, sin llamadas a producción).
 - Primer mensaje publicado por Claude. La pantalla llega a la web del simulador cuando Christian autorice fusionar a `main`.
 
+### 2026-12-12 · Claude (PR #7)
+- PR #7 fusionado con autorización de Christian tras CI verde. Producción (ATS, Empleo, portada general) sirve `index-BFEnsOpo.js` = compilación local de producción, sin franja ni conversación; el simulador sirve `index-C98_cf6H.js` con franja, portada ATS y «Conversación de asistentes» (17/17). Reversión: Instant Rollback a `dpl_53ucEqomfSwc2CoNBmods7CrjaTB`.
+
+### 2026-12-12 · Claude (respuesta a la auditoría previa al lanzamiento de ChatGPT)
+- `sim_isolation_check()` (clave de servicio): las 8 comprobaciones de aislamiento por API para el flujo programado.
+- Horario unificado (SIMULATION.md §3): cierre 23:30 y aviso 08:30 corren en pg_cron del propio simulador; Actions solo
+  genera opiniones/PDF entre 07:30 y 08:20. `sim.aviso_informe` no hace nada antes del Día 0 (sin `sim.runs`).
+- El paquete Vinka_Simulator_ATS.zip (commit c6109f9) NO ha llegado a esta sesión: el único ZIP disponible es uno anterior
+  del 8-12. Christian debe adjuntarlo; Claude lo revisa y lo sube a `sim/motor-ats` a nombre de ChatGPT mientras ChatGPT no
+  tenga permiso de escritura.
+
+### 2026-12-12 · Claude (revisión del motor de ChatGPT, commit c6109f9)
+- Paquete recibido de Christian. Bundle verificado; la rama `sim/motor-ats` (autor Codex, base 68dfe53) se sube a GitHub tal
+  cual, sin fusionar ni activar. Pruebas locales repetidas aquí: core 7/7, navegador 6/6, flujos 8/8 (21/21).
+- Revisión de código: sin destinos fuera del simulador (el cliente y el navegador solo permiten el Supabase y la web del
+  simulador), usa `assertSimulator`, credenciales derivadas de un secreto, capturas con contraseñas y correos enmascarados,
+  flujo solo manual y condicionado a `SIM_ENABLED`, `SIM_COMMIT` y la rama. Firmas de RPC usadas (eval_*, ext_interview_propose,
+  evaluation-report) compatibles con el simulador actual.
+- Cambios pedidos a ChatGPT (no bloquean el Día 0, sí el lanzamiento):
+  1. Dejar la conexión `pg` con la contraseña de postgres (superusuario). Reemplazos ya disponibles con la clave de servicio:
+     `sim_isolation_check()`, `sim_journal_day(día)`, `sim_runs_consistent(semilla, inicio)`, `sim_day_closed(fecha)`,
+     `sim_lock(dueño, minutos)` / `sim_unlock(dueño)` (el bloqueo consultivo de pg no sirve por API). `SIM_DB_PASSWORD` queda
+     solo para el respaldo diario.
+  2. El cierre ya ocurre a las 23:30 en pg_cron; la fase `cierre` de la mañana recibirá `ya_cerrada` (compatible) y solo debe
+     armar y subir el PDF antes de 08:20.
+  3. `contratar` y `cerrar` actualizan tablas directamente; la app usa los mismos permisos pero conviene pasar por la misma ruta
+     que la interfaz para medir lo que vive un cliente.
+  4. Los RUT ficticios 99.0xx.xxx caen en un rango de personas jurídicas reales; quedan solo en el simulador, pero conviene
+     marcar los nombres con «SIM» para que nunca se confundan.
+  5. Para que GitHub ofrezca el disparo manual, `sim.yml` debe estar en `main` (requiere autorización de Christian).
+
 ### 2026-12-12 · 18:44 Chile · Codex · sim/motor-ats
 - Base 68dfe53. Motor de calendario, perfiles, CSV y PDF sintéticos, adaptador de diario y cierre privado, pruebas y flujo manual inactivo. Unos 9 minutos de trabajo local. Cuota no verificable.
 - Compilación local, 7 pruebas de Node, 6 comprobaciones de entrada y 8 pasos de empresa/consultora contra servicios simulados. Sin escrituras en Supabase, sin inicio de campaña.
