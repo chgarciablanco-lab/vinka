@@ -137,3 +137,9 @@ Nada sensible: el repositorio es público.
 - Reproduje a 390 px el tiempo agotado en retorno. Playwright encontraba el enlace oculto del menú en vez del panel. Ahora valida el encabezado, el listado o estado vacío y la ruta esperada.
 - Al relanzar el ensayo solo el retorno fallido admite un segundo intento, conservando el detalle anterior. Sin cambios en las reglas mensuales.
 - Local con servicios simulados, 19 pruebas del motor, 6 vistas, 22 pasos de navegador y 57 pruebas de aplicación correctos. Sin reejecutar el ensayo integrado. Pendiente revisión independiente y validar con el SHA nuevo antes del mes. Unos 2 minutos, consumo no verificable.
+
+### 2026-12-13 · 02:20 Chile · Claude · ensayo del Día 0
+- PR #8 fusionado con autorización de Christian (flujo manual, motor, ensayo, funciones). Los tres sitios de producción siguen con index-BFEnsOpo.js; el simulador, con index-C98_cf6H.js.
+- Ensayo ejecutado por Christian desde Actions. 1.º: SIM_PASSWORD_SEED tenía menos de 32 caracteres (se detuvo antes de conectar). 2.º (d774a18): 16 terminadas, 2 omitidas y 1 fallida (retorno de consultora en celular, selector). ChatGPT corrigió en 75d24e1, revisado y aprobado por Claude (core 19/19, flujos 20/20). 3.º (75d24e1): retorno terminado en el segundo intento. Total 17/19 terminadas y 2 omitidas, 0 fallas. sim.runs = 0, aislamiento 8/8, correos solo «simulado». Informe informes/ensayo-2026-12-13.pdf.
+- Lección: SIM_COMMIT y SIM_ENABLED van en Variables, no en Secrets; con valores distintos, el paso protegido se salta y la corrida termina en verde sin efecto. SIM_ENABLED fue borrada por Christian al terminar.
+- Pendiente: limpiar_ensayo.sql (requiere autorización), automatización diaria, recuperación ante cortes y entrega del PDF al celular, todo antes de los 30 días.
