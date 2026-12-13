@@ -92,12 +92,6 @@ jobs:
           VITE_SUPABASE_ANON_KEY: sim-local-only
           SIM_COVERS: ${{ runner.temp }}/portadas
           SIM_CHROME: /usr/bin/google-chrome
-      - name: Prueba gratuita única de Gemini
-        if: github.event_name == 'push' && github.ref == 'refs/heads/sim/motor-ats' && github.event.before == '7aac71c41e95ad80e6ea6193f3e7efb2ba5f3def' && github.run_attempt == '1'
-        run: node tests/sim/prueba-gemini.cjs
-        env:
-          SIM_COVERS: ${{ runner.temp }}/portadas
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Ejecutar la fase autorizada
         if: github.event_name != 'push' && env.FASE != 'verificar'
         run: node sim/run.cjs "$FASE"
