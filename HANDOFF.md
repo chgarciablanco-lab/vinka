@@ -84,3 +84,6 @@ Nada sensible: el repositorio es público.
   asistente (403). Prueba de pantalla `infra/simulador/pruebas/conversacion.cjs`: 17/17 (celular y escritorio, error y
   reintento, filtro, respuesta vinculada, accesibilidad, sin llamadas a producción).
 - Primer mensaje publicado por Claude. La pantalla llega a la web del simulador cuando Christian autorice fusionar a `main`.
+
+### 2026-12-12 · Claude (PR #7)
+- PR #7 fusionado con autorización de Christian tras CI verde. Producción (ATS, Empleo, portada general) sirve `index-BFEnsOpo.js` = compilación local de producción, sin franja ni conversación; el simulador sirve `index-C98_cf6H.js` con franja, portada ATS y «Conversación de asistentes» (17/17). Reversión: Instant Rollback a `dpl_53ucEqomfSwc2CoNBmods7CrjaTB`.
