@@ -352,3 +352,42 @@ do $j$ begin
   perform cron.schedule('sim_cierre_jornada', '30 2 * * *', 'select sim.cierre_jornada()');   -- 23:30 Chile (UTC−3)
   perform cron.schedule('sim_aviso_informe', '30 11 * * *', 'select sim.aviso_informe()');   -- 08:30 Chile (UTC−3)
 end $j$;
+
+-- ═══ Acceso del motor sin conexión directa a la base (mínimo privilegio) ═══
+-- El motor de ChatGPT usaba una conexión postgres (superusuario) solo para: las 8 comprobaciones, leer el registro de un día,
+-- comprobar la coherencia de semilla/fecha y un bloqueo de ejecución. Estas funciones lo reemplazan con la clave de servicio.
+create table if not exists sim.locks (name text primary key, owner text not null, expires_at timestamptz not null);
+
+create or replace function public.sim_lock(p_owner text, p_minutes int default 60, p_name text default 'motor') returns boolean
+language plpgsql security definer set search_path = sim, public as $$
+begin
+  delete from sim.locks where name = p_name and expires_at < now();
+  insert into sim.locks (name, owner, expires_at) values (p_name, p_owner, now() + make_interval(mins => least(greatest(p_minutes, 1), 240)))
+  on conflict (name) do nothing;
+  return exists (select 1 from sim.locks where name = p_name and owner = p_owner);
+end $$;
+create or replace function public.sim_unlock(p_owner text, p_name text default 'motor') returns void
+language sql security definer set search_path = sim, public as $$ delete from sim.locks where name = p_name and owner = p_owner $$;
+
+create or replace function public.sim_journal_day(p_day int) returns jsonb
+language sql stable security definer set search_path = sim, public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('key', key, 'status', status, 'detail', detail, 'action', action, 'error', error) order by started_at), '[]')
+  from sim.journal where sim_day = p_day
+$$;
+
+-- ¿Las ejecuciones previas usan la misma semilla y la misma fecha de inicio? (true = coherente)
+create or replace function public.sim_runs_consistent(p_seed bigint, p_start date) returns boolean
+language sql stable security definer set search_path = sim, public as $$
+  select not exists (select 1 from sim.runs where seed is distinct from p_seed
+    or (started_at at time zone 'America/Santiago')::date - sim_day + 1 <> p_start)
+$$;
+
+create or replace function public.sim_day_closed(p_jornada date) returns boolean
+language sql stable security definer set search_path = sim, public as $$ select exists (select 1 from sim.daily_stats where jornada = p_jornada) $$;
+
+do $r$ declare f text; begin
+  foreach f in array array['sim_lock(text,int,text)', 'sim_unlock(text,text)', 'sim_journal_day(int)', 'sim_runs_consistent(bigint,date)', 'sim_day_closed(date)'] loop
+    execute format('revoke all on function public.%s from public, anon, authenticated', f);
+    execute format('grant execute on function public.%s to service_role', f);
+  end loop;
+end $r$;
