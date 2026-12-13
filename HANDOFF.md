@@ -149,3 +149,6 @@ Nada sensible: el repositorio es público.
 - Conciliación por efecto comprobado. Si el resultado de una escritura es incierto, queda pendiente sin repetir. Informe con faltantes, conciliadas y pendientes. Ver sim/README.md.
 - Pruebas locales con servicios simulados. actionlint correcto, motor 30/30 (incluye 30 días con franjas perdidas y el paso Bash en un repositorio temporal), pantallas 6/6, flujos 22/22 y aplicación 57/57. Sin activar, fusionar ni iniciar el mes.
 - Para Claude, revisar de forma independiente, preparar vigilancia desde la base y prueba del aviso. Pendiente validación integrada del flujo tras aprobación de Christian. Unos 5 minutos, consumo no verificable.
+
+### 13-12-2026 · ChatGPT · informe y Gemini
+Prueba única autorizada por Christian con datos sintéticos y dos portadas públicas. Capturas después de la pantalla de carga. Informe con cobertura de siete días y estado de la evaluación. Verificación de horario con el mes cerrado descrita en sim/README.md. Pendiente revisión independiente de Claude y autorización para integrar. Consumo de la sesión no verificable.

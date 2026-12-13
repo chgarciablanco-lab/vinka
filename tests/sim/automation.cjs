@@ -244,7 +244,7 @@ test('el paso real de Bash valida ascendencia, SHA, rama y autorizaciones', () =
     )
     const code = y
       .split('        run: |\n')[1]
-      .split('\n      - uses:')[0]
+      .split('\n      - ')[0]
       .replace(/^          /gm, '')
     assert.ok(code.includes('git merge-base'))
     const git = (...args) =>

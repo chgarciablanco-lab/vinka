@@ -1,5 +1,7 @@
 name: Vinka ATS - ensayo controlado
 on:
+  push:
+    branches: [sim/motor-ats]
   schedule:
     - cron: '30,45 7 * * *'
       timezone: America/Santiago
@@ -34,15 +36,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: sim-ats
+  group: sim-ats-${{ github.event_name == 'push' && 'checks' || 'run' }}
   cancel-in-progress: false
 jobs:
   sim:
-    if: github.event_name != 'schedule' || vars.SIM_MONTH_ENABLED != ''
+    if: github.event_name != 'schedule' || vars.SIM_MONTH_ENABLED != '' || vars.SIM_DRY_RUN == 'PRUEBA'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      FASE: ${{ github.event_name == 'schedule' && 'auto' || inputs.fase }}
+      FASE: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && vars.SIM_DRY_RUN == 'PRUEBA')) && 'verificar' || github.event_name == 'schedule' && 'auto' || inputs.fase }}
       SIM_CRON: ${{ github.event.schedule }}
       SIM_ENABLED: ${{ vars.SIM_ENABLED }}
       SIM_MONTH_ENABLED: ${{ vars.SIM_MONTH_ENABLED }}
@@ -74,20 +76,35 @@ jobs:
             esac
           fi
           [[ "$(git rev-parse HEAD)" == "$SIM_COMMIT" && -f sim/schedule.cjs ]]
+      - name: Comprobar horario sin abrir el mes
+        if: github.event_name == 'schedule' && env.FASE == 'verificar'
+        run: |
+          test -z "$SIM_MONTH_ENABLED"
+          node -e "if (!require('./sim/schedule.cjs').windows.has(process.env.SIM_CRON)) process.exit(1)"
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm ci --ignore-scripts && npm ci --prefix sim --ignore-scripts
-      - run: node --test tests/sim/automation.cjs tests/sim/core.cjs
+      - run: node --test tests/sim/automation.cjs tests/sim/core.cjs tests/sim/gemini.cjs
       - run: npm run build && node tests/sim/browser.cjs && node tests/sim/flows.cjs
         env:
           VITE_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co
           VITE_SUPABASE_ANON_KEY: sim-local-only
+          SIM_COVERS: ${{ runner.temp }}/portadas
           SIM_CHROME: /usr/bin/google-chrome
+      - name: Prueba gratuita única de Gemini
+        if: github.event_name == 'push' && github.ref == 'refs/heads/sim/motor-ats' && github.event.before == '7aac71c41e95ad80e6ea6193f3e7efb2ba5f3def' && github.run_attempt == '1'
+        run: node tests/sim/prueba-gemini.cjs
+        env:
+          SIM_COVERS: ${{ runner.temp }}/portadas
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Ejecutar la fase autorizada
-        if: env.FASE != 'verificar'
+        if: github.event_name != 'push' && env.FASE != 'verificar'
         run: node sim/run.cjs "$FASE"
         env:
+          SIM_COVERS: ${{ runner.temp }}/portadas
+          SIM_GEMINI_FREE: ${{ vars.SIM_GEMINI_FREE }}
+          GEMINI_API_KEY: ${{ vars.SIM_GEMINI_FREE == 'CONFIRMADO' && (env.FASE == 'cierre' || env.FASE == 'auto') && secrets.GEMINI_API_KEY || '' }}
           SIM_SLOT: ${{ inputs.franja }}
           SIM_EXPECTED_REF: invhedpvxkjdykyobgon
           SIM_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co

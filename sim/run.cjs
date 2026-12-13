@@ -127,6 +127,7 @@ async function main(env) {
   }
   check(!auto || task)
   const close = auto ? task.mode === 'cierre' : process.argv[2] === 'cierre'
+  if (!close) delete env.GEMINI_API_KEY
   const date = auto ? task.date : close ? dateAt(today, -1) : today
   check(close || minute < 1350)
   const day = 1 + (Date.parse(date) - Date.parse(start)) / 86400000
@@ -152,7 +153,33 @@ async function main(env) {
           day,
         )
         const complete = coverage(events, day, rows)
-        const file = pdf(m, history, opinions, complete, day)
+        const existing = await ok(
+          admin.storage.from('informes').list('', { search: date + '.pdf' }),
+        )
+        if (existing.some((x) => x.name === date + '.pdf')) {
+          if (
+            complete.some((r) => !['terminada', 'omitida'].includes(r.status))
+          )
+            throw Error('Informe con pendientes')
+          return
+        }
+        const gemini = await require('./gemini.cjs').audit({
+          env,
+          m,
+          rows: complete,
+          opinions,
+          call,
+          reserve: async () => {
+            await store(
+              'evidencias',
+              'gemini/' + date + '.json',
+              Buffer.from(JSON.stringify({ date, sha })),
+              'application/json',
+            )
+            return true
+          },
+        })
+        const file = pdf(m, history, opinions, complete, day, gemini)
         const put = async (bucket, path, bytes, mime) => {
           const list = await ok(
             admin.storage.from(bucket).list('', { search: path }),
@@ -163,7 +190,9 @@ async function main(env) {
         await put(
           'evidencias',
           date + '.json',
-          Buffer.from(JSON.stringify({ m, rows: complete, day, seed, sha })),
+          Buffer.from(
+            JSON.stringify({ m, rows: complete, day, seed, sha, gemini }),
+          ),
           'application/json',
         )
         await put('informes', date + '.pdf', file, 'application/pdf')
