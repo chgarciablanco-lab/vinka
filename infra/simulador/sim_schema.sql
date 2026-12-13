@@ -488,3 +488,8 @@ do $v$ begin
   perform cron.schedule('sim_vigilar_3', '50 22 * * *', 'select sim.vigilar_franja(3)');
   perform cron.schedule('sim_aviso_tardio', '0 13 * * *', 'select sim.aviso_tardio()');
 end $v$;
+
+-- ═══ Respaldo diario (flujo .github/workflows/sim-respaldo.yml) ═══
+-- Depósito privado: solo la clave de servicio escribe; nadie lo lee desde la app. Copias cifradas, se conservan 7.
+insert into storage.buckets (id, name, public, file_size_limit) values ('respaldos', 'respaldos', false, 52428800)
+on conflict (id) do update set public = false;

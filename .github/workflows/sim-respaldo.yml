@@ -1,0 +1,67 @@
+name: Simulador - respaldo diario
+# Copia cifrada de los datos del SIMULADOR (nunca producción) al depósito privado «respaldos» del propio simulador.
+# Corre a las 23:50 de Chile durante el mes autorizado (después del cierre de las 23:30) o a mano.
+on:
+  schedule:
+    - cron: '50 23 * * *'
+      timezone: America/Santiago
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sim-respaldo
+  cancel-in-progress: false
+jobs:
+  respaldo:
+    if: github.event_name == 'workflow_dispatch' || vars.SIM_MONTH_ENABLED == 'AUTORIZADO'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      REF: invhedpvxkjdykyobgon
+      SUPA: https://invhedpvxkjdykyobgon.supabase.co
+    steps:
+      - name: Cliente de Postgres 17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y postgresql-client-17 >/dev/null
+      - name: Copiar, comprobar y cifrar
+        env:
+          PGPASSWORD: ${{ secrets.SIM_DB_PASSWORD }}
+          CLAVE: ${{ secrets.SIM_PASSWORD_SEED }}
+        run: |
+          set -euo pipefail
+          [ -n "$PGPASSWORD" ] && [ ${#CLAVE} -ge 32 ] || { echo "::error::Faltan SIM_DB_PASSWORD o SIM_PASSWORD_SEED"; exit 1; }
+          PG=/usr/lib/postgresql/17/bin
+          # El host directo de Supabase es solo IPv6; se usa el pooler de sesión de sa-east-1 (dos generaciones posibles)
+          for h in aws-0-sa-east-1.pooler.supabase.com aws-1-sa-east-1.pooler.supabase.com; do
+            if $PG/psql "host=$h port=5432 dbname=postgres user=postgres.$REF sslmode=require connect_timeout=15" -Atqc "select 1" >/dev/null 2>&1; then HOST=$h; break; fi
+          done
+          [ -n "${HOST:-}" ] || { echo "::error::No se pudo conectar al simulador"; exit 1; }
+          CONN="host=$HOST port=5432 dbname=postgres user=postgres.$REF sslmode=require"
+          # Doble seguro: solo si la base dice ser el simulador
+          [ "$($PG/psql "$CONN" -Atqc "select value from private.config where key = 'entorno'")" = simulador ] || { echo "::error::La base no es el simulador"; exit 1; }
+          F=sim-$(TZ=America/Santiago date +%F-%H%M).dump
+          $PG/pg_dump "$CONN" -Fc --no-owner --no-privileges -n public -n sim -n private -f "$F"
+          $PG/pg_dump "$CONN" -Fc --no-owner --no-privileges --data-only -t auth.users -t auth.identities -f auth.dump
+          $PG/pg_restore -l "$F" >/dev/null && $PG/pg_restore -l auth.dump >/dev/null
+          tar -cf - "$F" auth.dump | gzip -9 | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:CLAVE -out "$F.tgz.enc"
+          echo "ARCHIVO=$F.tgz.enc" >> "$GITHUB_ENV"
+          echo "Respaldo de $(du -h "$F.tgz.enc" | cut -f1) listo"
+          rm -f "$F" auth.dump
+      - name: Guardar en el depósito privado y conservar los 7 más recientes
+        env:
+          KEY: ${{ secrets.SIM_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          curl -fsS -X POST "$SUPA/storage/v1/object/respaldos/$ARCHIVO" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" \
+            -H "content-type: application/octet-stream" --data-binary "@$ARCHIVO" >/dev/null
+          curl -fsS -X POST "$SUPA/storage/v1/object/list/respaldos" -H "Authorization: Bearer $KEY" -H "apikey: $KEY" -H "content-type: application/json" \
+            -d '{"prefix":"","limit":100,"sortBy":{"column":"name","order":"desc"}}' | jq -r '.[7:][].name' > viejos.txt
+          if [ -s viejos.txt ]; then
+            jq -Rn '{prefixes: [inputs]}' < viejos.txt | curl -fsS -X DELETE "$SUPA/storage/v1/object/respaldos" -H "Authorization: Bearer $KEY" \
+              -H "apikey: $KEY" -H "content-type: application/json" -d @- >/dev/null
+          fi
+          echo "Guardado; respaldos anteriores eliminados: $(wc -l < viejos.txt)"
+          rm -f "$ARCHIVO"
