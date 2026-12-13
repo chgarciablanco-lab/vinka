@@ -1,0 +1,51 @@
+name: Vinka ATS - ensayo controlado
+on:
+  workflow_dispatch:
+    inputs:
+      fase:
+        type: choice
+        required: true
+        options: [verificar, ensayo, actividad, cierre, auto]
+      franja:
+        type: choice
+        options: ['0', '1', '2', '3']
+        default: '0'
+permissions:
+  contents: read
+concurrency:
+  group: sim-ats
+  cancel-in-progress: false
+jobs:
+  sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts && npm ci --prefix sim --ignore-scripts
+      - run: node --test tests/sim/core.cjs
+      - run: npm run build && node tests/sim/browser.cjs && node tests/sim/flows.cjs
+        env:
+          VITE_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co
+          VITE_SUPABASE_ANON_KEY: sim-local-only
+          SIM_CHROME: /usr/bin/google-chrome
+      - name: Solo tras autorización, en la rama y versión aprobadas
+        if: inputs.fase != 'verificar' && vars.SIM_ENABLED == 'AUTORIZADO' && github.sha == vars.SIM_COMMIT && github.ref == 'refs/heads/sim/motor-ats'
+        run: node sim/run.cjs "$FASE"
+        env:
+          FASE: ${{ inputs.fase }}
+          SIM_SLOT: ${{ inputs.franja }}
+          SIM_ENABLED: ${{ vars.SIM_ENABLED }}
+          SIM_START: ${{ vars.SIM_START }}
+          SIM_SEED: ${{ vars.SIM_SEED }}
+          SIM_COMMIT: ${{ vars.SIM_COMMIT }}
+          SIM_EXPECTED_REF: invhedpvxkjdykyobgon
+          SIM_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co
+          SIM_WEB_URL: https://vinka-web-ecru.vercel.app
+          SIM_PASSWORD_SEED: ${{ secrets.SIM_PASSWORD_SEED }}
+          SIM_SERVICE_ROLE_KEY: ${{ secrets.SIM_SERVICE_ROLE_KEY }}
+          SIM_ANON_KEY: ${{ secrets.SIM_ANON_KEY }}

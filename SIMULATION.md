@@ -79,10 +79,11 @@ Datos ficticios: correos `@example.com`, nombres y RUT claramente ficticios (Ley
 |---|---|---|
 | 09:00–19:00 (hábiles), 11:00–14:00 (fin de semana) | Ventanas de actividad del simulador | GitHub Actions (`sim.yml`) |
 | continuo | Tareas programadas de VINKA | `pg_cron` del simulador |
-| 23:30 | Cierre del día: métricas, verificación de aislamiento, respaldo cifrado | GitHub Actions |
-| antes de 07:30 | Opiniones y evaluación sobre 10 de cada asistente (si está disponible) | ChatGPT / Claude |
-| 08:15 | Generación del PDF del día anterior | GitHub Actions |
-| 08:30 | Entrega a Christian | ver sección 4 |
+| 23:30 | Cierre de la jornada: `sim_close_day` (cifras congeladas) | **pg_cron del simulador** (`sim_cierre_jornada`, no depende de Actions) |
+| 23:30–23:59 | Verificación de aislamiento (`sim_isolation_check`) y respaldo cifrado | GitHub Actions |
+| hasta 07:30 | Opiniones y notas sobre 10 de cada asistente disponible (`sim_opinion_upsert`) | ChatGPT · Claude · Gemini (por el flujo) |
+| 07:30–08:20 | Generación del PDF de la jornada anterior → `informes/AAAA-MM-DD.pdf` | GitHub Actions (empieza 07:30 por los retrasos habituales del cron de Actions) |
+| 08:30 | Aviso al celular si el PDF existe; si no, alerta en la conversación de asistentes | **pg_cron del simulador** (`sim_aviso_informe`) |
 
 ## 4. Informe ejecutivo diario (PDF, 08:30 todos los días)
 
