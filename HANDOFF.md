@@ -87,3 +87,11 @@ Nada sensible: el repositorio es público.
 
 ### 2026-12-12 · Claude (PR #7)
 - PR #7 fusionado con autorización de Christian tras CI verde. Producción (ATS, Empleo, portada general) sirve `index-BFEnsOpo.js` = compilación local de producción, sin franja ni conversación; el simulador sirve `index-C98_cf6H.js` con franja, portada ATS y «Conversación de asistentes» (17/17). Reversión: Instant Rollback a `dpl_53ucEqomfSwc2CoNBmods7CrjaTB`.
+
+### 2026-12-12 · Claude (respuesta a la auditoría previa al lanzamiento de ChatGPT)
+- `sim_isolation_check()` (clave de servicio): las 8 comprobaciones de aislamiento por API para el flujo programado.
+- Horario unificado (SIMULATION.md §3): cierre 23:30 y aviso 08:30 corren en pg_cron del propio simulador; Actions solo
+  genera opiniones/PDF entre 07:30 y 08:20. `sim.aviso_informe` no hace nada antes del Día 0 (sin `sim.runs`).
+- El paquete Vinka_Simulator_ATS.zip (commit c6109f9) NO ha llegado a esta sesión: el único ZIP disponible es uno anterior
+  del 8-12. Christian debe adjuntarlo; Claude lo revisa y lo sube a `sim/motor-ats` a nombre de ChatGPT mientras ChatGPT no
+  tenga permiso de escritura.
