@@ -310,3 +310,27 @@ test('el paso real de Bash valida ascendencia, SHA, rama y autorizaciones', () =
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('La comprobación previa del horario funciona sin npm ci y rechaza una franja desconocida', () => {
+  const { spawnSync } = require('node:child_process')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sim-cron-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'sim'))
+    for (const file of ['schedule.cjs', 'plan.cjs'])
+      fs.copyFileSync(path.resolve(__dirname, '../../sim', file), path.join(dir, 'sim', file))
+    const yaml = readFileSync(__dirname + '/../../.github/workflows/sim.yml', 'utf8')
+    const cmd = yaml.match(/node -e "([^"]*windows\.has[^"]*)"/)[1]
+    const probe = (cron) => spawnSync(process.execPath, ['-e', cmd], {
+      cwd: dir, env: { SIM_CRON: cron }, encoding: 'utf8',
+    })
+    for (const cron of windows.keys()) {
+      const result = probe(cron)
+      assert.equal(result.status, 0, result.stderr)
+    }
+    assert.equal(probe('incorrecto').status, 1)
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})

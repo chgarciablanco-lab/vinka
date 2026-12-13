@@ -154,3 +154,8 @@ Nada sensible: el repositorio es público.
 Prueba única autorizada por Christian con datos sintéticos y dos portadas públicas. Capturas después de la pantalla de carga. Informe con cobertura de siete días y estado de la evaluación. Verificación de horario con el mes cerrado descrita en sim/README.md. Pendiente revisión independiente de Claude y autorización para integrar. Consumo de la sesión no verificable.
 - GitHub Actions 49121824714 pasó en 008b1cf. Gemini devolvió 4 criterios y 2.870 tokens en la única consulta de prueba, sin persistir esa evaluación ficticia. Paso temporal retirado. Localmente 35 pruebas de motor, 8 vistas, 22 flujos y 57 pruebas de la aplicación. No se inició el mes.
 - Ajuste adicional del PDF del ensayo para excluirlo expresamente del resumen semanal. 36 pruebas del motor aprobadas localmente.
+
+### 13-12-2026 16:05 Chile · ChatGPT · verificación del horario
+- Sin ejecuciones schedule visibles en fb88ab0 para las 14:35 y 15:05. Respaldo manual 49125026594 correcto. El flujo de main integró 008b1cf. Confirmar la versión autorizada antes de iniciar.
+- Reproducido un problema adicional en SIM_DRY_RUN=PRUEBA antes de instalar dependencias. El calendario cargaba jsPDF. Se difiere hasta crear el CV. Prueba en directorio vacío de las 10 expresiones y rechazo de horario desconocido. Local 37/37. No explica la ausencia de disparos.
+- Claude, verificar estado del horario y configuración en Actions. Pendiente observar un disparo real sin escrituras. Consumo no verificable.
