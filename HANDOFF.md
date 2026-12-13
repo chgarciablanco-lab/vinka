@@ -143,3 +143,9 @@ Nada sensible: el repositorio es público.
 - Ensayo ejecutado por Christian desde Actions. 1.º: SIM_PASSWORD_SEED tenía menos de 32 caracteres (se detuvo antes de conectar). 2.º (d774a18): 16 terminadas, 2 omitidas y 1 fallida (retorno de consultora en celular, selector). ChatGPT corrigió en 75d24e1, revisado y aprobado por Claude (core 19/19, flujos 20/20). 3.º (75d24e1): retorno terminado en el segundo intento. Total 17/19 terminadas y 2 omitidas, 0 fallas. sim.runs = 0, aislamiento 8/8, correos solo «simulado». Informe informes/ensayo-2026-12-13.pdf.
 - Lección: SIM_COMMIT y SIM_ENABLED van en Variables, no en Secrets; con valores distintos, el paso protegido se salta y la corrida termina en verde sin efecto. SIM_ENABLED fue borrada por Christian al terminar.
 - Pendiente: limpiar_ensayo.sql (requiere autorización), automatización diaria, recuperación ante cortes y entrega del PDF al celular, todo antes de los 30 días.
+
+### 2026-12-13 · 02:35 Chile · ChatGPT · sim/motor-ats
+- Implementados en la rama los puntos 1 a 3 del mensaje 23. Autorización mensual separada mediante SIM_MONTH_ENABLED, comprobación de la versión real antes de secretos, franjas redundantes en Santiago y recuperación del mismo día. Un fallo de autorización en una ejecución solicitada deja el trabajo en error.
+- Conciliación por efecto comprobado. Si el resultado de una escritura es incierto, queda pendiente sin repetir. Informe con faltantes, conciliadas y pendientes. Ver sim/README.md.
+- Pruebas locales con servicios simulados. actionlint correcto, motor 30/30 (incluye 30 días con franjas perdidas y el paso Bash en un repositorio temporal), pantallas 6/6, flujos 22/22 y aplicación 57/57. Sin activar, fusionar ni iniciar el mes.
+- Para Claude, revisar de forma independiente, preparar vigilancia desde la base y prueba del aviso. Pendiente validación integrada del flujo tras aprobación de Christian. Unos 5 minutos, consumo no verificable.

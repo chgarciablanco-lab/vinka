@@ -1,13 +1,16 @@
 const { assertSimulator } = require('../infra/simulador/guard.cjs')
 const { plan, hash, dateAt } = require('./plan.cjs')
 const { ref, web, db, client, ok, rpc, ui, perform } = require('./actions.cjs')
+const { local, scheduled, authorize } = require('./schedule.cjs')
+const { reader, reconcile, coverage, batch } = require('./recovery.cjs')
+const { execFileSync } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const { chromium } = require('playwright-core')
 const { pdf } = require('./pdf.cjs')
 const check = (v) => {
   if (!v) throw Error('Configuración o aislamiento inválido')
 }
-function config(env) {
+function config(env, mode) {
   check(
     env.SIM_EXPECTED_REF === ref &&
       env.SIM_SUPABASE_URL === db &&
@@ -15,16 +18,17 @@ function config(env) {
   )
   assertSimulator(env)
   check(
-    env.SIM_ENABLED === 'AUTORIZADO' &&
-      env.SIM_PASSWORD_SEED?.length >= 32 &&
+    env.SIM_PASSWORD_SEED?.length >= 32 &&
       env.SIM_ANON_KEY &&
       env.SIM_SERVICE_ROLE_KEY,
   )
-  check(
-    env.SIM_COMMIT === env.GITHUB_SHA && /^[a-f0-9]{40}$/.test(env.SIM_COMMIT),
+  return authorize(
+    env,
+    execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    mode,
   )
 }
-async function once(call, e, run, execute) {
+async function once(call, e, run, execute, inspect) {
   const p_key = e.key
   const r = await call('sim_journal_begin', {
     p_key,
@@ -34,15 +38,42 @@ async function once(call, e, run, execute) {
     p_action: e.type,
     p_method: ui.includes(e.type) ? 'navegador' : 'api',
   })
-  // Solo el retorno del ensayo es una lectura que podemos repetir sin
-  // reconciliar escrituras. Se reintenta al relanzar el ensayo bajo reserva.
   if (!r.new) {
     if (['terminada', 'omitida'].includes(r.status)) return true
-    if (
-      run !== null || e.day !== 0 || e.type !== 'retorno' ||
-      r.status !== 'fallida' || r.attempts !== 1
-    ) return false
-    if ((await call('sim_journal_retry', { p_key })) !== 2) return false
+    const dayZero =
+      run === null &&
+      e.day === 0 &&
+      e.type === 'retorno' &&
+      r.status === 'fallida'
+    if (!dayZero) {
+      if (
+        !inspect ||
+        !run ||
+        e.day < 1 ||
+        !['iniciada', 'fallida'].includes(r.status)
+      )
+        return false
+      const verdict = await inspect(e)
+      if (verdict === 'done' || verdict === 'omit') {
+        await call('sim_journal_finish', {
+          p_key,
+          p_status: verdict === 'done' ? 'terminada' : 'omitida',
+          p_detail: {
+            conciliada: true,
+            estado_previo: r.status,
+            ...(verdict === 'omit'
+              ? { no_evaluable: 'Borrador interno sin cierre en la interfaz' }
+              : {}),
+          },
+          p_error: null,
+        })
+        return true
+      }
+      if (verdict !== 'retry' || !['retorno', 'tablero'].includes(e.type))
+        return false
+    }
+    if (r.attempts !== 1 || (await call('sim_journal_retry', { p_key })) !== 2)
+      return false
   }
   const files = [],
     start = Date.now()
@@ -65,7 +96,9 @@ async function once(call, e, run, execute) {
         ? 'omitida'
         : 'terminada',
     p_detail: {
-      ...result, files, ms: Date.now() - start,
+      ...result,
+      files,
+      ms: Date.now() - start,
       ...(!r.new ? { primer_intento: r.detail } : {}),
     },
     p_error: error || null,
@@ -73,21 +106,29 @@ async function once(call, e, run, execute) {
   return !error
 }
 async function main(env) {
-  config(env)
-  if (process.argv[2] === 'ensayo') return ensayoMain(env)
+  const sha = config(env, process.argv[2])
+  if (process.argv[2] === 'ensayo') return ensayoMain(env, sha)
   check(/^-?\d+$/.test(env.SIM_SEED || ''))
   const start = env.SIM_START,
     seed = Number(env.SIM_SEED),
     { events } = plan(start, seed)
-  const today = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Santiago',
-  }).format(new Date())
+  const now = new Date(),
+    { date: today, minute } = local(now)
   const auto = process.argv[2] === 'auto'
-  const task = auto ? require('./calendar.cjs').due(start, new Date()) : null
-  if (auto && !task) return
+  const programmed = env.GITHUB_EVENT_NAME === 'schedule'
+  const task = programmed
+    ? scheduled(start, env.SIM_CRON, now)
+    : auto
+      ? require('./calendar.cjs').due(start, now)
+      : null
+  if (programmed && !task) {
+    console.log('Fuera de los 30 días y su último informe.')
+    return
+  }
+  check(!auto || task)
   const close = auto ? task.mode === 'cierre' : process.argv[2] === 'cierre'
-  check(auto || close || process.argv[2] === 'actividad')
-  const date = close ? dateAt(today, -1) : today
+  const date = auto ? task.date : close ? dateAt(today, -1) : today
+  check(close || minute < 1350)
   const day = 1 + (Date.parse(date) - Date.parse(start)) / 86400000
   check(day >= 1 && day <= 30)
   const slot = auto ? task.slot : Number(env.SIM_SLOT)
@@ -110,7 +151,8 @@ async function main(env) {
           date,
           day,
         )
-        const file = pdf(m, history, opinions, rows, day)
+        const complete = coverage(events, day, rows)
+        const file = pdf(m, history, opinions, complete, day)
         const put = async (bucket, path, bytes, mime) => {
           const list = await ok(
             admin.storage.from(bucket).list('', { search: path }),
@@ -121,12 +163,12 @@ async function main(env) {
         await put(
           'evidencias',
           date + '.json',
-          Buffer.from(
-            JSON.stringify({ m, rows, day, seed, sha: env.GITHUB_SHA }),
-          ),
+          Buffer.from(JSON.stringify({ m, rows: complete, day, seed, sha })),
           'application/json',
         )
         await put('informes', date + '.pdf', file, 'application/pdf')
+        if (complete.some((r) => !['terminada', 'omitida'].includes(r.status)))
+          throw Error('Informe con pendientes')
         return
       }
       const run =
@@ -143,8 +185,9 @@ async function main(env) {
           p_status: status,
           p_day: day,
           p_seed: seed,
-          p_commit: env.GITHUB_SHA,
+          p_commit: sha,
         })
+      check((await call('sim_journal_day', { p_day: 0 })).length === 0)
       await state('en_curso')
       let failures = 0
       try {
@@ -152,19 +195,31 @@ async function main(env) {
           executablePath: env.SIM_CHROME || '/usr/bin/google-chrome',
           args: ['--disable-quic'],
         })
-        for (const e of events.filter(
-          (x) => x.day === day && x.slot === slot,
-        )) {
-          const success = await once(call, e, run, (files) =>
-            perform(admin, browser, e, async (tag, bytes) => {
-              const path =
-                date + '/' + hash(e.key).slice(0, 16) + '-' + tag + '.png'
-              await store('evidencias', path, bytes, 'image/png')
-              files.push(path)
-            }),
+        const read = reader(admin)
+        failures = await batch(events, day, slot, async (e) => {
+          const clock = local(new Date())
+          check(clock.date === date && clock.minute < 1400)
+          return once(
+            call,
+            e,
+            run,
+            (files) =>
+              perform(admin, browser, e, async (tag, bytes) => {
+                const path =
+                  date +
+                  '/' +
+                  hash(e.key).slice(0, 16) +
+                  '-' +
+                  hash(run).slice(0, 12) +
+                  '-' +
+                  tag +
+                  '.png'
+                await store('evidencias', path, bytes, 'image/png')
+                files.push(path)
+              }),
+            (x) => reconcile(x, read),
           )
-          if (!success) failures++
-        }
+        })
         if (failures) throw Error('acciones pendientes')
       } catch (err) {
         await state('fallida')
@@ -209,7 +264,7 @@ async function snapshot(call, start, date, day) {
   return { m, history, rows, opinions }
 }
 // Ensayo del Día 0 (cohorte desechable, sin corrida mensual). Ver sim/ensayo.cjs.
-async function ensayoMain(env) {
+async function ensayoMain(env, sha) {
   const { correr } = require('./ensayo.cjs')
   const admin = client(env.SIM_SERVICE_ROLE_KEY)
   const call = (n, p) => rpc(admin, n, p)
@@ -218,7 +273,7 @@ async function ensayoMain(env) {
   }).format(new Date())
   const r = await correr({
     date,
-    sha: env.GITHUB_SHA,
+    sha: sha,
     call,
     once,
     store: (bucket, path, bytes, contentType) =>
@@ -236,7 +291,11 @@ async function ensayoMain(env) {
   })
   // Solo conteos: el registro de Actions de un repositorio público es visible para cualquiera.
   console.log(
-    'Ensayo del Día 0: ' + r.acciones + ' acciones registradas, ' + r.fallidas + ' con fallo.',
+    'Ensayo del Día 0: ' +
+      r.acciones +
+      ' acciones registradas, ' +
+      r.fallidas +
+      ' con fallo.',
   )
   if (r.fallidas) throw Error('acciones pendientes')
 }

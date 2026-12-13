@@ -1,7 +1,6 @@
 # Vinka Simulator · ATS interno
 
-Rama de trabajo sim/motor-ats con base actualizada a main cdc9bc5. No hay programación activa.
-Solo se han ejercitado servicios simulados en local. La aceptación en el proyecto aislado es posterior.
+Rama sim/motor-ats. Día 0 completado. La automatización mensual requiere revisión, integración y autorización por separado.
 
 ## Reproducción local sin cuentas
 
@@ -10,7 +9,7 @@ Desde la raíz, Node 24 y Chromium. Tras instalar dependencias, las pruebas de n
 ```sh
 npm ci --ignore-scripts
 npm ci --prefix sim --ignore-scripts
-node --test tests/sim/core.cjs
+node --test tests/sim/core.cjs tests/sim/automation.cjs
 VITE_SUPABASE_URL=https://invhedpvxkjdykyobgon.supabase.co VITE_SUPABASE_ANON_KEY=sim-local-only npm run build
 export SIM_CHROME=/usr/bin/google-chrome
 node tests/sim/browser.cjs
@@ -25,13 +24,13 @@ node tests/sim/flows.cjs
 - La base congela las cifras a las 23:30. El motor solo lee el cierre con sim_daily_stats y se detiene si falta. Las opiniones provienen exclusivamente de sim_opinions. El PDF y el JSON de operaciones se guardan en la raíz de los contenedores privados informes y evidencias. Las capturas van bajo la fecha. Sin publicación de artefactos, correo, notificación o transferencia externa. El JSON privado requiere depuración adicional antes de una eventual integración de Gemini.
 - Cada acción se registra antes de escribir. Repetir una franja no reejecuta claves existentes. Un corte durante una acción exige conciliar el efecto en Vinka antes de permitir un reintento. No hay recuperación automática de escrituras parciales. Revisar el registro privado y los archivos antes de reanudar. No cambiar semilla ni fecha. Nunca reutilizar el simulador con otra cohorte sin un reinicio aislado y autorizado.
 
-## Revisión del Día 0, pendiente de autorización
+## Condiciones del ensayo y de la campaña
 
 1. Revisar el diff con Claude. Confirmar que la web muestra la franja, las funciones simuladas y los informes privados. Revalidar las ocho comprobaciones antes de escribir. No usar credenciales reales de clientes ni de producción.
-2. El workflow solo admite disparo manual. GitHub necesita que la definición exista en la rama predeterminada para ofrecer dispatch. Sin fusionar se pueden correr las pruebas locales anteriores. No fusionar ni activar por importar el paquete.
+2. El ensayo solo admite disparo manual. La programación mensual necesita el flujo revisado en la rama principal y su propia autorización.
 3. El motor usa la API del simulador, sin conexión directa a PostgreSQL. Requiere ocho controles de aislamiento correctos y las funciones de bloqueo, coherencia, estado de jornada y diario de infra/simulacion. La reserva dura 60 minutos y el flujo se limita a 40. No guardar claves en el código. Requiere SIM_SERVICE_ROLE_KEY, SIM_ANON_KEY y SIM_PASSWORD_SEED aleatoria estable de al menos 32 caracteres en secretos. SIM_START es fecha ISO, SIM_SEED un entero, SIM_COMMIT el SHA exacto aprobado, SIM_EXPECTED_REF, SIM_WEB_URL y SIM_SUPABASE_URL están fijados en el flujo. Dejar SIM_ENABLED sin definir. No se requiere clave Gemini.
 4. Validar con una cohorte desechable separada la creación de cada perfil, las políticas de acceso, la lectura de una ficha, la entrevista, la evaluación con IA simulada, contratación y cierre. Confirmar que no se emite correo, que el informe se descarga desde administración y que la reanudación no duplica datos. No usar una corrida mensual para estas pruebas.
-5. Después de la autorización mensual se podrá configurar un disparador separado para auto. Ventanas desde 08:30, 11:00, 14:30 y 17:00 por 90 minutos. Generación del informe anterior de 07:30 a 08:19. Las franjas manuales 0 a 3 corresponden a altas, procesos, importación y seguimiento. El modo automático no recupera ventanas perdidas. Antes de iniciar, acordar alertas, copias y restauración privada, entrega a las 08:30 y retención.
+5. Validar la programación, copias, alertas y entrega del informe antes del mes. Ver las instrucciones siguientes.
 6. Pendientes de ampliación: registro desde interfaz, invitaciones multicliente, escenarios de red y formatos defectuosos, ofertas, suscripciones demo, distribución de operaciones por canal, informes semanales, costos reales, envío de alertas y evaluaciones externas. El código no configura las cuentas de los asistentes.
 
 ## Ensayo del Día 0 (fase `ensayo`)
@@ -42,3 +41,13 @@ node tests/sim/flows.cjs
 - Resultado privado: `informes/ensayo-AAAA-MM-DD.pdf`, `evidencias/ensayo-AAAA-MM-DD.json` y capturas en `evidencias/ensayo/AAAA-MM-DD/`. El registro público de Actions solo muestra conteos.
 - Antes de los 30 días se borran sus datos con `infra/simulador/limpiar_ensayo.sql` (transacción, solo simulador, se niega si ya hay corridas), con autorización de Christian.
 - Si falla un retorno del Día 0, volver a lanzar la fase ensayo bajo la reserva permite un solo segundo intento de esa lectura. Se conservan los detalles del primer intento. Las acciones terminadas u omitidas no se repiten. Una acción iniciada, una escritura fallida o un segundo fallo requieren revisión manual. La campaña mensual no usa esta excepción.
+
+## Automatización mensual
+
+- Sin SIM_MONTH_ENABLED el trabajo programado queda desactivado. El ensayo manual usa únicamente SIM_ENABLED. La fase verificar no accede a los secretos.
+- Tras revisión y autorización de Christian, fijar SIM_START (AAAA-MM-DD de Santiago), SIM_SEED y SIM_COMMIT (40 caracteres del motor revisado). Activar con SIM_MONTH_ENABLED=AUTORIZADO. Para pausar, retirar esa variable y comprobar si ya hay un trabajo en curso. Retirarla al terminar el último informe.
+- Los disparos programados parten de main, comprueban la pertenencia del SHA al historial de sim/motor-ats y ejecutan el código de ese SHA. Los manuales operativos deben partir de sim/motor-ats con la versión exacta. Una autorización incorrecta o una versión distinta fallan antes de utilizar los secretos.
+- Hora de Santiago. Altas a las 08:35 y 09:05, procesos a las 11:05 y 11:35, importación a las 14:35 y 15:05, seguimiento a las 17:05 y 17:35 con rescate a las 19:05. Cada intento repasa las franjas anteriores de su jornada en orden. No se trasladan acciones a otro día ni se escribe después del cierre.
+- Informe anterior a las 07:30, 07:45 y 08:03, con rescate tardío a las 09:15. Sin sobrescritura. Un informe con operaciones pendientes se guarda y deja la ejecución en error. La programación no garantiza puntualidad. Si GitHub no arranca, se necesita la vigilancia independiente de la base.
+- Tras un corte, se verifica el efecto por empresa, proceso y ficha. Solo se completan acciones con efecto comprobado. Retorno y tablero admiten una repetición de lectura. Una escritura incompleta, un duplicado o resultados contradictorios quedan pendientes de revisión. Revisar el JSON privado y el diario antes de intervenir. Nunca borrar el diario para forzar una repetición.
+- El PDF distingue lo conciliado, lo pendiente y las operaciones sin registro. El cálculo de tiempos excluye operaciones conciliadas. La alerta de GitHub se limita al registro del flujo. Los avisos del motor al chat requieren la integración de la base.

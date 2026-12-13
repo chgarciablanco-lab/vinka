@@ -41,7 +41,7 @@ function pdf(m, history, opinions, rows, day) {
     true,
   )
   text(
-    rows.length +
+    rows.filter((r) => r.status !== 'sin ejecutar').length +
       ' acciones registradas   /   ' +
       (m.usuarios_activos_dia || 0) +
       ' usuarios activos   /   ' +
@@ -118,10 +118,21 @@ function pdf(m, history, opinions, rows, day) {
     }
     y += 2
   }
+  const missing = rows.filter((r) => r.status === 'sin ejecutar').length
+  const recovered = rows.filter((r) => r.detail?.conciliada).length
+  para(
+    'Sin ejecutar: ' +
+      missing +
+      '   /   Pendientes de conciliación: ' +
+      (failed.length - missing) +
+      '   /   Conciliadas: ' +
+      recovered,
+    true,
+  )
   for (const action of new Set(rows.map((r) => r.action))) {
     const group = rows.filter((r) => r.action === action)
     const ms = group
-      .filter((r) => r.status === 'terminada')
+      .filter((r) => r.status === 'terminada' && !r.detail?.conciliada)
       .map((r) => r.detail?.ms)
       .filter(Number.isFinite)
       .sort((a, b) => a - b)
