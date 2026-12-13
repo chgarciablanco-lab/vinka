@@ -33,3 +33,11 @@ node tests/sim/flows.cjs
 4. Validar con una cohorte desechable separada la creación de cada perfil, las políticas de acceso, la lectura de una ficha, la entrevista, la evaluación con IA simulada, contratación y cierre. Confirmar que no se emite correo, que el informe se descarga desde administración y que la reanudación no duplica datos. No usar una corrida mensual para estas pruebas.
 5. Después de la autorización mensual se podrá configurar un disparador separado para auto. Ventanas desde 08:30, 11:00, 14:30 y 17:00 por 90 minutos. Generación del informe anterior de 07:30 a 08:19. Las franjas manuales 0 a 3 corresponden a altas, procesos, importación y seguimiento. El modo automático no recupera ventanas perdidas. Antes de iniciar, acordar alertas, copias y restauración privada, entrega a las 08:30 y retención.
 6. Pendientes de ampliación: registro desde interfaz, invitaciones multicliente, escenarios de red y formatos defectuosos, ofertas, suscripciones demo, distribución de operaciones por canal, informes semanales, costos reales, envío de alertas y evaluaciones externas. El código no configura las cuentas de los asistentes.
+
+## Ensayo del Día 0 (fase `ensayo`)
+
+- `node sim/run.cjs ensayo` (o fase `ensayo` en el flujo manual) crea una cohorte desechable: 1 empresa y 1 consultora «SIM ENSAYO», RUT 99000901 y siguientes, 2 procesos y 5 fichas, y recorre una vez alta, proceso, importación, duplicado, tablero, entrevista, informe con IA simulada, contratación, cierre y retorno.
+- Usa el día 0 del registro y no crea corridas en `sim.runs`: la campaña mensual sigue sin empezar, el aviso de las 08:30 no lo considera y `sim_runs_consistent` no queda atado a esa fecha. Se niega a correr si ya existe alguna corrida mensual.
+- Requiere las 8 comprobaciones de aislamiento y la reserva del motor. No necesita `SIM_START` ni `SIM_SEED`; sí `SIM_ENABLED=AUTORIZADO` y `SIM_COMMIT` igual al SHA ejecutado.
+- Resultado privado: `informes/ensayo-AAAA-MM-DD.pdf`, `evidencias/ensayo-AAAA-MM-DD.json` y capturas en `evidencias/ensayo/AAAA-MM-DD/`. El registro público de Actions solo muestra conteos.
+- Antes de los 30 días se borran sus datos con `infra/simulador/limpiar_ensayo.sql` (transacción, solo simulador, se niega si ya hay corridas), con autorización de Christian.

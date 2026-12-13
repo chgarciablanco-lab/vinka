@@ -5,7 +5,7 @@ on:
       fase:
         type: choice
         required: true
-        options: [verificar, actividad, cierre, auto]
+        options: [verificar, ensayo, actividad, cierre, auto]
       franja:
         type: choice
         options: ['0', '1', '2', '3']

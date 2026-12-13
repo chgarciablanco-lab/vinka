@@ -62,6 +62,7 @@ async function once(call, e, run, execute) {
 }
 async function main(env) {
   config(env)
+  if (process.argv[2] === 'ensayo') return ensayoMain(env)
   check(/^-?\d+$/.test(env.SIM_SEED || ''))
   const start = env.SIM_START,
     seed = Number(env.SIM_SEED),
@@ -194,6 +195,38 @@ async function snapshot(call, start, date, day) {
   const rows = await call('sim_journal_day', { p_day: day })
   const opinions = await call('sim_opinions', { p_jornada: date })
   return { m, history, rows, opinions }
+}
+// Ensayo del Día 0 (cohorte desechable, sin corrida mensual). Ver sim/ensayo.cjs.
+async function ensayoMain(env) {
+  const { correr } = require('./ensayo.cjs')
+  const admin = client(env.SIM_SERVICE_ROLE_KEY)
+  const call = (n, p) => rpc(admin, n, p)
+  const date = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Santiago',
+  }).format(new Date())
+  const r = await correr({
+    date,
+    sha: env.GITHUB_SHA,
+    call,
+    once,
+    store: (bucket, path, bytes, contentType) =>
+      ok(
+        admin.storage
+          .from(bucket)
+          .upload(path, bytes, { contentType, upsert: true }),
+      ),
+    launch: () =>
+      chromium.launch({
+        executablePath: env.SIM_CHROME || '/usr/bin/google-chrome',
+        args: ['--disable-quic'],
+      }),
+    act: (browser, e, save) => perform(admin, browser, e, save),
+  })
+  // Solo conteos: el registro de Actions de un repositorio público es visible para cualquiera.
+  console.log(
+    'Ensayo del Día 0: ' + r.acciones + ' acciones registradas, ' + r.fallidas + ' con fallo.',
+  )
+  if (r.fallidas) throw Error('acciones pendientes')
 }
 if (require.main === module)
   main(process.env).catch(() => {

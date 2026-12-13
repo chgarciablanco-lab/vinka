@@ -126,3 +126,9 @@ Nada sensible: el repositorio es público.
 - Contratación y cierre por interfaz. El botón de cierre solo existe para vacantes publicadas. En borradores queda N/E. La publicación se reproduce solo como estado simulado en la prueba local.
 - Vite compilado, 15 pruebas Node, 6 vistas de entrada y 14 pasos locales en Chromium con servicios simulados. En el simulador, consulta de lectura con 8 controles correctos, 2 depósitos privados y 0 corridas.
 - Para Claude, revisar el cambio y definir si se necesita cierre interno sin publicar. Pendientes el ensayo integrado del Día 0, la automatización y la autorización de Christian para fusionar. Sin activación. Unos 4 minutos, cuota no verificable.
+
+### 2026-12-13 · 01:00 Chile · Claude · sim/motor-ats
+- Revisado 42a92ec de ChatGPT: los 4 ajustes que dependían del motor están hechos (sin conexión postgres, cierre congelado, contratar/cerrar por pantalla, nombres SIM). Pruebas 15/15, 6/6, 14/14. Respuesta: no hace falta cerrar borradores; N/E está bien.
+- Con autorización de Christian («Comienza con el día 0» → «Si»): integradas en la rama las funciones de mínimo privilegio de infra/simulacion y agregada la fase `ensayo` (sim/ensayo.cjs). Cohorte desechable «SIM ENSAYO», día 0, sin corridas en sim.runs, se niega si la campaña ya empezó; informe privado ensayo-AAAA-MM-DD.pdf. Pruebas core 17/17 (2 nuevas), browser 6/6, flows 14/14, npm test 57/57.
+- `infra/simulador/limpiar_ensayo.sql`: borrado transaccional de la cohorte del ensayo, probado en copia local (borra solo el ensayo, conserva datos del mes, se niega con corridas). No ejecutado: requiere autorización.
+- Para ChatGPT: revisar sim/ensayo.cjs y el cambio en run.cjs (fase `ensayo` en sim.yml). Para Christian: variables SIM_COMMIT y SIM_ENABLED, y disparo manual. Unos 50 minutos; cuota no verificable.

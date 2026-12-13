@@ -207,3 +207,86 @@ test('todas las organizaciones y fichas se identifican como SIM', () => {
   assert.ok(p.agents.every((a) => a.name.startsWith('SIM ')))
   assert.ok(p.jobs.flatMap(profiles).every((x) => x.name.includes(' SIM ')))
 })
+test('ensayo del Día 0: cohorte desechable separada del mes', () => {
+  const { ensayo } = require('../../sim/ensayo.cjs')
+  const { rut } = require('../../sim/actions.cjs')
+  const e = ensayo('2026-12-13')
+  assert.deepEqual(ensayo('2026-12-13'), e)
+  assert.ok(e.events.every((x) => x.day === 0 && x.date === '2026-12-13'))
+  assert.equal(new Set(e.events.map((x) => x.key)).size, e.events.length)
+  const tipos = new Set(e.events.map((x) => x.type))
+  for (const t of ['alta', 'proceso', 'importar', 'duplicado', 'tablero', 'entrevista', 'informe', 'contratar', 'cerrar', 'retorno'])
+    assert.ok(tipos.has(t), t)
+  assert.ok(e.agents.every((a) => a.name.startsWith('SIM ENSAYO ')))
+  assert.ok(e.jobs.every((j) => j.title.includes('SIM ENSAYO')))
+  assert.ok(e.jobs.flatMap(profiles).every((x) => x.name.includes('SIM') && x.email.endsWith('@example.com')))
+  // Ningún RUT ni correo del ensayo coincide con los del mes, en 100 calendarios
+  const ruts = new Set(e.agents.map(rut))
+  const correos = new Set(e.jobs.flatMap(profiles).map((x) => x.email))
+  for (let s = 0; s < 100; s++) {
+    const m = plan('2027-01-04', s)
+    assert.ok(m.agents.every((a) => !ruts.has(rut(a)) && !e.agents.some((b) => b.id === a.id)))
+    assert.ok(m.jobs.flatMap(profiles).every((x) => !correos.has(x.email)))
+  }
+  // Las altas van antes que cualquier acción de su actor
+  for (const a of e.agents) {
+    const i = e.events.findIndex((x) => x.actor.id === a.id)
+    assert.equal(e.events[i].type, 'alta')
+  }
+})
+test('ensayo: controles, campaña no iniciada, sin corrida mensual e informe privado', async () => {
+  const { correr } = require('../../sim/ensayo.cjs')
+  const ok8 = Array.from({ length: 8 }, (_, i) => ({ ok: true, comprobacion: 'c' + i }))
+  const base = (over = {}) => {
+    const calls = [], stored = []
+    const call = async (n, a) => {
+      calls.push(n)
+      if (n === 'sim_isolation_check') return over.controls || ok8
+      if (n === 'sim_lock') return true
+      if (n === 'sim_runs_consistent') {
+        assert.deepEqual(a, { p_seed: -1, p_start: '1900-01-01' })
+        return over.started ? false : true
+      }
+      if (n === 'sim_journal_day') return [{ key: 'k', status: 'terminada' }]
+      if (n === 'sim_metrics') return { jornada: '2026-12-13', cv_dia: 5 }
+      if (n === 'sim_journal_begin') {
+        assert.equal(a.p_run, null)
+        assert.equal(a.p_day, 0)
+        return { new: true }
+      }
+    }
+    let closed = false
+    return {
+      calls, stored, get closed() { return closed },
+      deps: {
+        date: '2026-12-13', sha: 'x', call,
+        once: require('../../sim/run.cjs').once,
+        store: async (b, p) => stored.push(b + '/' + p),
+        launch: async () => ({ close: async () => { closed = true } }),
+        act: async (br, e, save) => {
+          if (over.fail === e.type) throw Error('x')
+          if (e.type === 'proceso') await save('resultado', Buffer.from('png'))
+          return {}
+        },
+      },
+    }
+  }
+  const t = base()
+  const r = await correr(t.deps)
+  assert.equal(r.fallidas, 0)
+  assert.ok(!t.calls.includes('sim_run'), 'no registra corrida mensual')
+  assert.ok(t.calls.includes('sim_unlock') && t.closed)
+  assert.ok(t.stored.includes('informes/ensayo-2026-12-13.pdf'))
+  assert.ok(t.stored.includes('evidencias/ensayo-2026-12-13.json'))
+  assert.ok(t.stored.some((x) => x.startsWith('evidencias/ensayo/2026-12-13/')))
+  assert.ok(!t.stored.some((x) => /^informes\/\d{4}-\d\d-\d\d\.pdf$/.test(x)), 'no ocupa el nombre del informe diario')
+  const f = base({ fail: 'informe' })
+  assert.equal((await correr(f.deps)).fallidas, 2)
+  assert.ok(f.stored.includes('informes/ensayo-2026-12-13.pdf'), 'informa aunque haya fallos')
+  const s = base({ started: true })
+  await assert.rejects(correr(s.deps), /ya comenzó/)
+  assert.ok(!s.calls.includes('sim_journal_begin') && s.calls.includes('sim_unlock'))
+  const c = base({ controls: ok8.slice(1) })
+  await assert.rejects(correr(c.deps))
+  assert.ok(!c.calls.includes('sim_lock'))
+})
