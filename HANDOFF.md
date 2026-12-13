@@ -153,3 +153,4 @@ Nada sensible: el repositorio es público.
 ### 13-12-2026 · ChatGPT · informe y Gemini
 Prueba única autorizada por Christian con datos sintéticos y dos portadas públicas. Capturas después de la pantalla de carga. Informe con cobertura de siete días y estado de la evaluación. Verificación de horario con el mes cerrado descrita en sim/README.md. Pendiente revisión independiente de Claude y autorización para integrar. Consumo de la sesión no verificable.
 - GitHub Actions 49121824714 pasó en 008b1cf. Gemini devolvió 4 criterios y 2.870 tokens en la única consulta de prueba, sin persistir esa evaluación ficticia. Paso temporal retirado. Localmente 35 pruebas de motor, 8 vistas, 22 flujos y 57 pruebas de la aplicación. No se inició el mes.
+- Ajuste adicional del PDF del ensayo para excluirlo expresamente del resumen semanal. 36 pruebas del motor aprobadas localmente.
