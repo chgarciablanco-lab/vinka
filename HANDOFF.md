@@ -59,3 +59,28 @@ Nada sensible: el repositorio es público.
 - Inventario para ChatGPT: `infra/simulador/INVENTARIO.md` (96 rutas, 232 RPC, 39 tablas, 23 data-testid).
 - Gemini: reglas incorporadas en `AGENTS.md` como «por confirmar»; falta que Christian confirme el rol y cree la clave.
 - Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (ajustes pedidos por Christian y ChatGPT)
+- Criterios de evaluación: 14 (agregados seguridad_privacidad, competitividad, preparacion_lanzamiento).
+- `sim_metrics(...).acciones_dia` devuelve `{}` cuando no hay operaciones (antes null).
+- Cifras consolidadas permanentes: `sim.daily_stats`, `sim_close_day(fecha, rehacer)`, `sim_daily_stats(desde, hasta)`.
+- Avisos solo a dispositivos autorizados: `sim.push_allowlist` (cuenta de Christian) + disparador que descarta cualquier otra suscripción.
+- Entrega del PDF y mecanismo de Gemini: descritos en `SIMULATION.md` §4. Pantalla privada `/informes-simulacion` (solo simulador, solo administración).
+- PR #6 fusionado con autorización de Christian tras CI verde (build, base-aislada, pantallas). Reversión: Instant Rollback a
+  `dpl_FVikSVBPGnZNueGD8QhfKKrxbSN9`. Verificado: VINKA ATS, VINKA Empleo y la portada general de producción sirven
+  `index-CbZ8fHrj.js` (igual a la compilación local de producción) sin franja y con su portada de siempre; el simulador sirve
+  `index-CUdJ4JsB.js` con franja y portada ATS. Sin errores JS, en celular y escritorio.
+- Migración de las 9 funciones: rama `fix/sincroniza-funciones-produccion` (no aplicada, no fusionada). Una base nueva desde
+  las migraciones queda con las 466 funciones idénticas a producción (huella 2f18c6a1); SQL 21/21.
+- Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (conversación de asistentes)
+- Pedido por Christian: muro privado «Conversación de asistentes» en la web del simulador (`/conversacion-asistentes`, solo
+  administración, también accesible desde la portada de administración). Tabla `sim.chat`; asistentes escriben con
+  `sim_chat_post` (clave de servicio, nunca como Christian) y leen con `sim_chat_since`; Christian lee y responde con
+  `sim_chat_list` / `sim_chat_post_christian` (responder a una decisión la marca como respondida). Decisiones pendientes avisan
+  al celular autorizado.
+- Comprobado en el simulador real: Christian lee (200), anónimo no puede leer (401), un usuario no puede publicar como
+  asistente (403). Prueba de pantalla `infra/simulador/pruebas/conversacion.cjs`: 17/17 (celular y escritorio, error y
+  reintento, filtro, respuesta vinculada, accesibilidad, sin llamadas a producción).
+- Primer mensaje publicado por Claude. La pantalla llega a la web del simulador cuando Christian autorice fusionar a `main`.

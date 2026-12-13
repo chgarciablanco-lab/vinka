@@ -56,6 +56,7 @@ const JobForm = lz(() => import('./pages/company/Company'), 'JobForm')
 const Admin = lz(() => import('./pages/admin/Admin'))
 const AdminAccount = lz(() => import('./pages/admin/Admin'), 'AdminAccount')
 const SimReports = lz(() => import('./pages/admin/SimReports'))
+const SimChat = lz(() => import('./pages/admin/SimChat'))
 const AdvisorHome = lz(() => import('./pages/advisor/Advisor'))
 const AdvisorTerms = lz(() => import('./pages/advisor/Advisor'), 'AdvisorTerms')
 const AdvisorTeam = lz(() => import('./pages/advisor/Advisor'), 'AdvisorTeam')
@@ -348,7 +349,7 @@ export default function App() {
       { to: '/postulantes', label: 'Postulantes', icon: 'people' }, { to: '/usuarios-empresas', label: 'Usuarios de empresas', icon: 'building' },
       { section: 'Empresas' },
       { to: '/verificar', label: 'Por verificar', icon: 'shield' }, { to: '/empresas', label: 'Todas las empresas', icon: 'building' }, { to: '/denuncias', label: 'Denuncias', icon: 'doc' }, { to: '/sugerencias', label: 'Errores y sugerencias', icon: 'chat' }, { to: '/solicitudes-datos', label: 'Datos personales', icon: 'shield' },
-      ...(SIM ? [{ section: 'Simulación' }, { to: '/informes-simulacion', label: 'Informes diarios', icon: 'doc' }] : []),
+      ...(SIM ? [{ section: 'Simulación' }, { to: '/conversacion-asistentes', label: 'Conversación de asistentes', icon: 'chat' }, { to: '/informes-simulacion', label: 'Informes diarios', icon: 'doc' }] : []),
       { section: 'Cuenta' }, { to: '/equipo-vinka', label: 'Equipo VINKA', icon: 'people' }, { to: '/avisos', label: 'Avisos', icon: 'bell' }, { to: '/cuenta', label: 'Mi cuenta', icon: 'user' },
     ]
     return (
@@ -371,6 +372,7 @@ export default function App() {
         <Route path="/sugerencias" element={<WithNav items={nav}><Admin section="feedback" /></WithNav>} />
         <Route path="/solicitudes-datos" element={<WithNav items={nav}><Admin section="privacy" /></WithNav>} />
         {SIM && <Route path="/informes-simulacion" element={<WithNav items={nav}><SimReports /></WithNav>} />}
+        {SIM && <Route path="/conversacion-asistentes" element={<WithNav items={nav}><SimChat /></WithNav>} />}
         <Route path="/cuenta" element={<WithNav items={nav}><AdminAccount /></WithNav>} />
         <Route path="/admin" element={<Navigate to="/" replace />} />
         <Route path="/avisos" element={<Notifications />} />

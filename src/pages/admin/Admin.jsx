@@ -1358,6 +1358,12 @@ export default function Admin({ section }) {
           ))}
         </div>
         <ErrorBox>{err}</ErrorBox>
+        {SIM && tab === 'business' && (
+          <div className="mb-4 grid grid-cols-2 gap-2" data-testid="sim-shortcuts">
+            <Link to="/conversacion-asistentes" className="rounded-2xl bg-white p-3 text-sm font-semibold text-tinta shadow-sm">Conversación de asistentes<span className="block text-xs font-normal text-tinta-suave">Lo que hacen y lo que necesitan de ti</span></Link>
+            <Link to="/informes-simulacion" className="rounded-2xl bg-white p-3 text-sm font-semibold text-tinta shadow-sm">Informes diarios<span className="block text-xs font-normal text-tinta-suave">PDF de cada jornada</span></Link>
+          </div>
+        )}
         {tab === 'business' ? <Business /> : tab === 'feedback' ? <Feedback /> : tab === 'privacy' ? <PrivacyRequests /> : tab === 'promos' ? (myLevel && myLevel !== 'total' ? <Empty title="Solo administración total">Los destacados involucran pagos y precios. Pídele acceso a un administrador total.</Empty> : <Promos />) : tab === 'advisory' ? <Advisory /> : tab === 'candidates' ? <Candidates /> : tab === 'companyusers' ? <CompanyUsers /> : tab === 'staff' ? <Staff /> : tab === 'advisors' ? <Advisors /> : tab === 'community' ? <CommunityFeed admin /> : companies == null ? <Spinner /> : tab === 'reports' ? (
           reports.length === 0 ? <Empty title="Sin denuncias">Todo tranquilo.</Empty> : reports.map((r) => (
             <div key={r.id} className="card flex flex-col gap-2 p-3.5 text-sm">

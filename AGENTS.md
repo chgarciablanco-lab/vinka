@@ -91,6 +91,11 @@ Objetivo de Christian: 80 % VINKA / 20 % uso personal en cada asistente (ajustab
 
 ## 8. Al empezar y terminar cada sesión
 
+0. **Conversación de asistentes** (muro privado que Christian lee en la web del simulador, «Conversación de asistentes»):
+   al empezar, leer lo nuevo con `sim_chat_since(<última sesión>)`, sobre todo las respuestas de Christian; al terminar,
+   dejar un resumen breve en lenguaje simple con `sim_chat_post('<asistente>', mensaje, tema, ref, requiere_decision)`.
+   `requiere_decision = true` solo cuando Christian deba decidir algo (le llega un aviso al celular). Temas: general, error,
+   correccion, verificacion, decision, opinion, informe. Nada técnico innecesario: es para que Christian siga el trabajo.
 1. Leer `HANDOFF.md` (últimas entradas) e issues abiertos con `corregido-por-verificar`, `S1` o `S2`.
 2. Trabajar solo en lo propio o en lo asignado.
 3. Agregar una entrada en `HANDOFF.md`: fecha y hora de Chile, quién, qué hizo, evidencia, qué deja pendiente y para quién.
