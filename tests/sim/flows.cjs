@@ -87,14 +87,26 @@ const user = {
                     terms_accepted_at: '2026-01-01',
                   },
                 ],
-                jobs: [job],
+                jobs: [{ ...jobs[0], ...job }],
                 external_applicants: rows,
                 job_pipeline: { job, cards: [] },
               }
               if (req.method() === 'POST' && name === 'jobs')
                 jobs.push(req.postDataJSON())
               if (req.method() === 'POST' && name === 'external_applicants')
-                rows.push(...req.postDataJSON())
+                rows.push(
+                  ...req
+                    .postDataJSON()
+                    .map((x, i) => ({ ...x, id: 'ext' + i })),
+                )
+              if (req.method() === 'PATCH' && name === 'external_applicants') {
+                const person = rows.find(
+                  (x) => 'eq.' + x.id === u.searchParams.get('id'),
+                )
+                Object.assign(person, req.postDataJSON())
+              }
+              if (req.method() === 'PATCH' && name === 'jobs')
+                Object.assign(job, req.postDataJSON())
               const v = values[name] ?? []
               return r.fulfill({
                 json: one && Array.isArray(v) ? (v[0] ?? null) : v,
@@ -103,16 +115,50 @@ const user = {
           return ctx
         },
       }
-      for (const type of ['proceso', 'importar', 'duplicado', 'tablero']) {
-        await screen(
+      for (const type of [
+        'proceso',
+        'importar',
+        'duplicado',
+        'tablero',
+        'contratar',
+        'cerrar',
+      ]) {
+        const result = await screen(
           fake,
-          { actor, job, jobId: job.id, type },
+          {
+            actor,
+            job,
+            jobId: job.id,
+            type,
+            index: 1,
+            personId: 'ext1',
+            status: job.status,
+          },
           async (tag, b) => {
             if (tag === 'fallo') fs.writeFileSync('/tmp/fail.png', b)
           },
         )
+        if (type === 'contratar')
+          assert.deepEqual(
+            rows.filter((x) => x.stage === 'contratado').map((x) => x.id),
+            ['ext1'],
+          )
+        if (type === 'cerrar') {
+          assert.ok(result.no_evaluable)
+          assert.equal(job.status, 'draft')
+        }
         console.log(actor.kind, type, 'OK')
       }
+      // Estado exclusivo del doble local. Nunca se publica una oferta.
+      job.status = 'published'
+      await screen(
+        fake,
+        { actor, job, jobId: job.id, type: 'cerrar', status: job.status },
+        async () => {},
+      )
+      assert.equal(job.status, 'closed')
+      console.log(actor.kind, 'cierre de vacante publicada local OK')
+      job.status = 'draft'
       assert.equal(rows.length, 5)
       assert.equal(jobs.length, 1)
     }

@@ -24,7 +24,9 @@ function pdf(m, history, opinions, rows, day) {
     )
     text(d.getNumberOfPages(), 189, 286)
   }
-  const failed = rows.filter((r) => r.status !== 'terminada')
+  const failed = rows.filter(
+    (r) => !['terminada', 'omitida'].includes(r.status),
+  )
   start('Informe ejecutivo diario')
   text(
     !rows.length
@@ -128,13 +130,22 @@ function pdf(m, history, opinions, rows, day) {
         '   /   ' +
         group.length +
         ' acciones, ' +
-        group.filter((r) => r.status !== 'terminada').length +
-        ' pendientes o fallidas. P90 ' +
+        group.filter((r) => !['terminada', 'omitida'].includes(r.status))
+          .length +
+        ' pendientes o fallidas, ' +
+        group.filter((r) => r.status === 'omitida').length +
+        ' no evaluables. P90 ' +
         (ms.length >= 10
           ? ms[Math.ceil(0.9 * ms.length) - 1] + ' ms'
           : 'N/E (menos de 10 tiempos)'),
     )
   }
+  for (const reason of new Set(
+    rows
+      .filter((r) => r.status === 'omitida')
+      .map((r) => r.detail?.no_evaluable),
+  ))
+    para('N/E · ' + (reason || 'Acción omitida'))
   for (const r of failed)
     para(
       r.key +

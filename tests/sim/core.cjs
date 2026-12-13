@@ -89,3 +89,121 @@ test('100 calendarios, sin identidades duplicadas ni fichas negativas', () => {
     assert.equal(new Set(x.events.map((e) => e.key)).size, x.events.length)
   }
 })
+
+const { guarded, snapshot } = require('../../sim/run.cjs')
+const start = '2027-01-04',
+  date = '2027-01-06'
+const controls = Array.from({ length: 8 }, (_, i) => ({
+  comprobacion: 'control ' + i,
+  ok: true,
+}))
+const inputs = { seed: 42, start, date, close: false }
+function mock(overrides = {}, log = []) {
+  return async (name, params) => {
+    log.push({ name, params })
+    const data = {
+      sim_isolation_check: controls,
+      sim_lock: true,
+      sim_unlock: null,
+      sim_day_closed: false,
+      sim_runs_consistent: true,
+      ...overrides,
+    }
+    assert.ok(Object.hasOwn(data, name), name)
+    return data[name]
+  }
+}
+test('ocho controles distintos y positivos antes de reservar', async () => {
+  for (const values of [
+    null,
+    controls.slice(1),
+    controls.map(() => controls[0]),
+    [...controls.slice(1), { ok: false, comprobacion: 'otro' }],
+  ]) {
+    const log = []
+    await assert.rejects(
+      guarded(mock({ sim_isolation_check: values }, log), inputs, () =>
+        assert.fail(),
+      ),
+      /aislamiento/,
+    )
+    assert.equal(log.length, 1)
+  }
+})
+test('bloqueo ocupado no se libera por otro proceso', async () => {
+  const log = []
+  await assert.rejects(
+    guarded(mock({ sim_lock: false }, log), inputs, () => assert.fail()),
+    /aislamiento/,
+  )
+  assert.deepEqual(
+    log.map((x) => x.name),
+    ['sim_isolation_check', 'sim_lock'],
+  )
+})
+test('libera su propia reserva aun si falla el informe', async () => {
+  const log = []
+  await assert.rejects(
+    guarded(
+      mock({ sim_day_closed: true }, log),
+      { ...inputs, close: true },
+      () => {
+        throw Error('PDF')
+      },
+    ),
+    /PDF/,
+  )
+  assert.equal(log.at(-1).name, 'sim_unlock')
+  assert.ok(log[1].params.p_owner)
+  assert.equal(log.at(-1).params.p_owner, log[1].params.p_owner)
+})
+test('impide mezclar campañas, alterar un día cerrado o informar sin cierre', async () => {
+  for (const [close, values] of [
+    [false, { sim_runs_consistent: false }],
+    [false, { sim_day_closed: true }],
+    [true, {}],
+    [false, { sim_day_closed: null }],
+  ]) {
+    const log = []
+    await assert.rejects(
+      guarded(mock(values, log), { ...inputs, close }, () => assert.fail()),
+      /aislamiento/,
+    )
+    assert.equal(log.at(-1).name, 'sim_unlock')
+  }
+})
+test('informe basado solo en cifras congeladas de la fecha exacta', async () => {
+  const m = { jornada: date, cv_dia: 8 }
+  const data = {
+    sim_daily_stats: [{ jornada: date, datos: m }],
+    sim_opinions: [],
+    sim_journal_day: [],
+  }
+  const result = await snapshot(mock(data), start, date, 3)
+  assert.deepEqual(result.m, m)
+  await assert.rejects(
+    snapshot(mock(data), start, '2027-01-07', 4),
+    /aislamiento/,
+  )
+})
+test('borrador omitido queda registrado y no se reejecuta', async () => {
+  let status
+  const call = async (n, a) => {
+    if (n === 'sim_journal_begin') return { new: !status, status }
+    status = a.p_status
+  }
+  assert.ok(
+    await once(call, p.events[0], 'x', () => ({ no_evaluable: 'borrador' })),
+  )
+  assert.equal(status, 'omitida')
+  assert.ok(await once(call, p.events[0], 'x', () => assert.fail()))
+})
+test('informe automático entre las 07:30 y antes de las 08:20 de Santiago', () => {
+  const { due } = require('../../sim/calendar.cjs')
+  assert.equal(due(start, new Date('2027-01-05T10:30Z')).date, start)
+  assert.equal(due(start, new Date('2027-01-05T11:20Z')), null)
+})
+test('todas las organizaciones y fichas se identifican como SIM', () => {
+  assert.ok(p.agents.every((a) => a.name.startsWith('SIM ')))
+  assert.ok(p.jobs.flatMap(profiles).every((x) => x.name.includes(' SIM ')))
+})

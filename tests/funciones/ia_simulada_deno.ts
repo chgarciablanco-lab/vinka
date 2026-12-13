@@ -1,4 +1,4 @@
-// Prueba de la IA simulada del simulador: deno run tests/funciones/ia_simulada.test.ts (todas deben quedar en ✔)
+// Prueba de la IA simulada del simulador: deno run tests/funciones/ia_simulada_deno.ts (todas deben quedar en ✔)
 import { simulatedMessages, fill, simActive, makeAiFetch } from '../../supabase/functions/_shared/ia_simulada.ts'
 const ok = (n: string, c: boolean) => console.log((c ? '✔ ' : '✘ ') + n)
 ok('solo activa con ai_mode y entorno', simActive({ ai_mode: 'simulada', entorno: 'simulador' }) && !simActive({ ai_mode: 'simulada' }) && !simActive({}))

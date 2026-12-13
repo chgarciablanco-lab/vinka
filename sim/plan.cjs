@@ -16,7 +16,7 @@ function profiles(job) {
   return Array.from({ length: job.count }, (_, i) => ({
     name:
       ['Ana', 'José', 'Tomás', 'María', 'Inés'][i % 5] +
-      ' Prueba ' +
+      ' SIM Prueba ' +
       job.id +
       '-' +
       i,

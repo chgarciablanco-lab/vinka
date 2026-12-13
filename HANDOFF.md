@@ -60,7 +60,38 @@ Nada sensible: el repositorio es público.
 - Gemini: reglas incorporadas en `AGENTS.md` como «por confirmar»; falta que Christian confirme el rol y cree la clave.
 - Consumo: no verificable desde aquí.
 
+### 2026-12-12 · Claude (ajustes pedidos por Christian y ChatGPT)
+- Criterios de evaluación: 14 (agregados seguridad_privacidad, competitividad, preparacion_lanzamiento).
+- `sim_metrics(...).acciones_dia` devuelve `{}` cuando no hay operaciones (antes null).
+- Cifras consolidadas permanentes: `sim.daily_stats`, `sim_close_day(fecha, rehacer)`, `sim_daily_stats(desde, hasta)`.
+- Avisos solo a dispositivos autorizados: `sim.push_allowlist` (cuenta de Christian) + disparador que descarta cualquier otra suscripción.
+- Entrega del PDF y mecanismo de Gemini: descritos en `SIMULATION.md` §4. Pantalla privada `/informes-simulacion` (solo simulador, solo administración).
+- PR #6 fusionado con autorización de Christian tras CI verde (build, base-aislada, pantallas). Reversión: Instant Rollback a
+  `dpl_FVikSVBPGnZNueGD8QhfKKrxbSN9`. Verificado: VINKA ATS, VINKA Empleo y la portada general de producción sirven
+  `index-CbZ8fHrj.js` (igual a la compilación local de producción) sin franja y con su portada de siempre; el simulador sirve
+  `index-CUdJ4JsB.js` con franja y portada ATS. Sin errores JS, en celular y escritorio.
+- Migración de las 9 funciones: rama `fix/sincroniza-funciones-produccion` (no aplicada, no fusionada). Una base nueva desde
+  las migraciones queda con las 466 funciones idénticas a producción (huella 2f18c6a1); SQL 21/21.
+- Consumo: no verificable desde aquí.
+
+### 2026-12-12 · Claude (conversación de asistentes)
+- Pedido por Christian: muro privado «Conversación de asistentes» en la web del simulador (`/conversacion-asistentes`, solo
+  administración, también accesible desde la portada de administración). Tabla `sim.chat`; asistentes escriben con
+  `sim_chat_post` (clave de servicio, nunca como Christian) y leen con `sim_chat_since`; Christian lee y responde con
+  `sim_chat_list` / `sim_chat_post_christian` (responder a una decisión la marca como respondida). Decisiones pendientes avisan
+  al celular autorizado.
+- Comprobado en el simulador real: Christian lee (200), anónimo no puede leer (401), un usuario no puede publicar como
+  asistente (403). Prueba de pantalla `infra/simulador/pruebas/conversacion.cjs`: 17/17 (celular y escritorio, error y
+  reintento, filtro, respuesta vinculada, accesibilidad, sin llamadas a producción).
+- Primer mensaje publicado por Claude. La pantalla llega a la web del simulador cuando Christian autorice fusionar a `main`.
+
 ### 2026-12-12 · 18:44 Chile · Codex · sim/motor-ats
 - Base 68dfe53. Motor de calendario, perfiles, CSV y PDF sintéticos, adaptador de diario y cierre privado, pruebas y flujo manual inactivo. Unos 9 minutos de trabajo local. Cuota no verificable.
 - Compilación local, 7 pruebas de Node, 6 comprobaciones de entrada y 8 pasos de empresa/consultora contra servicios simulados. Sin escrituras en Supabase, sin inicio de campaña.
 - Para Claude: revisar sim/README.md, el contrato de las altas y las suscripciones de asesor, la conexión de lectura para las 8 comprobaciones y la entrega privada. Para Codex: validar el Día 0 con autorización y completar las extensiones pendientes. No fusionar ni activar sin aprobación.
+
+### 2026-12-12 · 22:51 Chile · ChatGPT · sim/motor-ats
+- Integrada la base de main cdc9bc5 en la rama de simulación. Sustituida la conexión directa por las funciones de Claude. Informe con cifras congeladas, ventana automática 07:30 a 08:19, nombres SIM.
+- Contratación y cierre por interfaz. El botón de cierre solo existe para vacantes publicadas. En borradores queda N/E. La publicación se reproduce solo como estado simulado en la prueba local.
+- Vite compilado, 15 pruebas Node, 6 vistas de entrada y 14 pasos locales en Chromium con servicios simulados. En el simulador, consulta de lectura con 8 controles correctos, 2 depósitos privados y 0 corridas.
+- Para Claude, revisar el cambio y definir si se necesita cierre interno sin publicar. Pendientes el ensayo integrado del Día 0, la automatización y la autorización de Christian para fusionar. Sin activación. Unos 4 minutos, cuota no verificable.

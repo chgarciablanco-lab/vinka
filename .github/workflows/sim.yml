@@ -46,7 +46,6 @@ jobs:
           SIM_EXPECTED_REF: invhedpvxkjdykyobgon
           SIM_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co
           SIM_WEB_URL: https://vinka-web-ecru.vercel.app
-          SIM_DB_PASSWORD: ${{ secrets.SIM_DB_PASSWORD }}
           SIM_PASSWORD_SEED: ${{ secrets.SIM_PASSWORD_SEED }}
           SIM_SERVICE_ROLE_KEY: ${{ secrets.SIM_SERVICE_ROLE_KEY }}
           SIM_ANON_KEY: ${{ secrets.SIM_ANON_KEY }}

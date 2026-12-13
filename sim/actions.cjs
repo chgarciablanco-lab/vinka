@@ -53,7 +53,7 @@ async function signup(admin, actor) {
       email_confirm: true,
       user_metadata: {
         role: 'company',
-        first_name: 'Prueba',
+        first_name: 'SIM Prueba',
         last_name: actor.id,
         terms_accepted: true,
         terms_version: '2.0',
@@ -100,12 +100,10 @@ async function signup(admin, actor) {
         .single(),
     )
     await ok(
-      admin
-        .from('advisors')
-        .insert({
-          user_id: user.id,
-          terms_accepted_at: new Date().toISOString(),
-        }),
+      admin.from('advisors').insert({
+        user_id: user.id,
+        terms_accepted_at: new Date().toISOString(),
+      }),
     )
   }
 }
@@ -217,7 +215,11 @@ async function screen(browser, event, save) {
           ? '/vacantes/nueva'
           : '/vacantes/' +
             event.jobId +
-            (type === 'tablero' ? '/proceso' : '/externos')
+            (type === 'tablero'
+              ? '/proceso'
+              : type === 'cerrar'
+                ? ''
+                : '/externos')
     await visit(path)
     if (type === 'proceso') {
       await page.getByPlaceholder('Ej.: Vendedor/a de tienda').fill(job.title)
@@ -242,13 +244,11 @@ async function screen(browser, event, save) {
         'Nombre completo,Correo,Cargo',
         ...profiles(job).map((p) => [p.name, p.email, p.title].join(',')),
       ].join('\n')
-      await page
-        .locator('input[type=file][accept*="csv"]')
-        .setInputFiles({
-          name: 'prueba-ñ.csv',
-          mimeType: 'text/csv',
-          buffer: Buffer.from(csv),
-        })
+      await page.locator('input[type=file][accept*="csv"]').setInputFiles({
+        name: 'prueba-ñ.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(csv),
+      })
       await page.getByRole('button', { name: /^Importar \(/ }).waitFor()
       const box = page
         .locator('label input[type=checkbox]:not([aria-label])')
@@ -261,6 +261,50 @@ async function screen(browser, event, save) {
         .getByText(new RegExp('^' + expected + ' registros? importado'))
         .first()
         .waitFor()
+    } else if (type === 'contratar') {
+      const person = profiles(job)[event.index]
+      const stage = page
+        .locator('.card')
+        .filter({
+          has: page.getByRole('checkbox', {
+            name: 'Seleccionar a ' + person.name,
+            exact: true,
+          }),
+        })
+        .getByRole('combobox', { name: 'Etapa' })
+      await Promise.all([
+        page.waitForResponse((r) => {
+          const url = new URL(r.url())
+          return (
+            r.request().method() === 'PATCH' &&
+            url.origin === db &&
+            url.pathname === '/rest/v1/external_applicants' &&
+            url.searchParams.get('id') === 'eq.' + event.personId &&
+            r.ok()
+          )
+        }),
+        stage.selectOption('contratado'),
+      ])
+      await page.reload()
+      await stage
+        .locator('option:checked')
+        .filter({ hasText: 'Contratado/a' })
+        .waitFor({ state: 'attached' })
+    } else if (type === 'cerrar') {
+      await page.getByRole('button', { name: 'Guardar borrador' }).waitFor()
+      if (blocked || errors.length) throw Error('pantalla')
+      if (event.status === 'draft') {
+        if (await page.getByRole('button', { name: 'Cerrar vacante' }).count())
+          throw Error('cierre inesperado')
+        await snap('borrador')
+        return {
+          no_evaluable: 'Borrador interno sin cierre en la interfaz',
+          size,
+        }
+      }
+      if (event.status !== 'published') throw Error('estado inesperado')
+      await click('Cerrar vacante')
+      await page.waitForURL((u) => u.pathname !== path)
     } else if (type === 'tablero')
       await page.getByText(job.title, { exact: false }).first().waitFor()
     else
@@ -284,7 +328,15 @@ async function screen(browser, event, save) {
     await ctx.close()
   }
 }
-const ui = ['proceso', 'importar', 'tablero', 'duplicado', 'retorno']
+const ui = [
+  'proceso',
+  'importar',
+  'tablero',
+  'duplicado',
+  'retorno',
+  'contratar',
+  'cerrar',
+]
 async function perform(admin, browser, e, save) {
   const { actor, type, job } = e
   if (type === 'alta') return signup(admin, actor)
@@ -298,7 +350,7 @@ async function perform(admin, browser, e, save) {
     ok(
       c
         .from('jobs')
-        .select('id')
+        .select('id,status')
         .eq('company_id', company)
         .eq('title', job.title)
         .single(),
@@ -308,12 +360,30 @@ async function perform(admin, browser, e, save) {
     await find()
     return result
   }
-  const { id } = await find()
+  const { id, status } = await find()
   const candidates = () =>
-    ok(c.from('external_applicants').select('id,email').eq('job_id', id))
+    ok(c.from('external_applicants').select('id,email,stage').eq('job_id', id))
+  if (type === 'cerrar') {
+    const result = await screen(browser, { ...e, jobId: id, status }, save)
+    if ((await find()).status !== (result.no_evaluable ? 'draft' : 'closed'))
+      throw Error('cierre')
+    return result
+  }
   if (ui.includes(type)) {
-    const result = await screen(browser, { ...e, jobId: id }, save)
+    const personId =
+      type === 'contratar'
+        ? (await candidates()).find(
+            (x) => x.email === profiles(job)[e.index].email,
+          )?.id
+        : undefined
+    if (type === 'contratar' && !personId) throw Error('falta ficha')
+    const result = await screen(browser, { ...e, jobId: id, personId }, save)
     const rows = await candidates()
+    if (
+      personId &&
+      !rows.some((x) => x.id === personId && x.stage === 'contratado')
+    )
+      throw Error('contratación')
     if (
       rows.length !== job.count ||
       !profiles(job).every((p) => rows.some((x) => x.email === p.email))
@@ -321,33 +391,12 @@ async function perform(admin, browser, e, save) {
       throw Error('recuento')
     return result
   }
-  if (type === 'cerrar') {
-    await ok(
-      c
-        .from('jobs')
-        .update({ status: 'closed' })
-        .eq('id', id)
-        .select('id')
-        .single(),
-    )
-    return
-  }
   if (type === 'informe') return report(c, company, job)
   const person = (await candidates()).find(
     (p) => p.email === profiles(job)[e.index].email,
   )
   if (!person) throw Error('falta ficha')
-  if (type === 'contratar') {
-    await ok(
-      c
-        .from('external_applicants')
-        .update({ stage: 'contratado' })
-        .eq('id', person.id)
-        .select('id')
-        .single(),
-    )
-    return
-  }
+
   if (type !== 'entrevista') throw Error('acción desconocida')
   await rpc(c, 'ext_interview_propose', {
     p_external: person.id,

@@ -19,8 +19,8 @@ function due(start, instant) {
   if (
     date > start &&
     date <= dateAt(start, 30) &&
-    minutes >= 465 &&
-    minutes < 510
+    minutes >= 450 &&
+    minutes < 500
   )
     return { mode: 'cierre', date: dateAt(date, -1) }
   if (date < start || date > dateAt(start, 29)) return null
