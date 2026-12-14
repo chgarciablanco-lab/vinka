@@ -133,3 +133,6 @@ test('La ventana no rellena faltantes ni cuenta días anteriores', () => {
   assert.match(s, /4 \(2\/7 días\)/)
   assert.match(s, /N\/E/)
 })
+test('El ensayo no muestra promedios de cero días', () => {
+  assert.match(week([], 0), /Excluido/)
+})

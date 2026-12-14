@@ -46,17 +46,18 @@ test('permisos separados, el ensayo no activa el mes', () => {
 test('cada franja tiene varios disparos y se valida antes de recibir secretos', () => {
   const y = readFileSync(__dirname + '/../../.github/workflows/sim.yml', 'utf8')
   const crons = [
-    ...y.matchAll(/cron: '([^']+)'\s+timezone: America\/Santiago/g),
+    ...y.matchAll(/cron: '([^']+)'/g),
   ].map((m) => m[1])
   assert.deepEqual(crons, [...windows.keys()])
   const counts = [0, 0, 0, 0, 0]
   for (const cron of crons) {
     const [mins, h] = cron.split(' ')
     for (const m of mins.split(',')) {
+      // Los cron están en UTC: el disparo exacto se evalúa como instante UTC (Chile UTC−3 en enero)
       const task = scheduled(
         start,
         cron,
-        date(h.padStart(2, '0') + ':' + m.padStart(2, '0')),
+        new Date('2027-01-05T' + h.padStart(2, '0') + ':' + m.padStart(2, '0') + ':00Z'),
       )
       counts[(task.slot ?? -1) + 1]++
     }
@@ -68,20 +69,20 @@ test('cada franja tiene varios disparos y se valida antes de recibir secretos', 
   )
 })
 test('retraso no cambia la franja, respeta límites e invierno chileno', () => {
-  assert.equal(scheduled(start, '35 8 * * *', date('11:45')).slot, 0)
-  assert.equal(scheduled(start, '3 8 * * *', date('09:10')).date, start)
-  assert.throws(() => scheduled(start, '35 14 * * *', date('09:10')))
-  assert.throws(() => scheduled(start, '5 19 * * *', date('23:30')))
+  assert.equal(scheduled(start, '35 11 * * *', date('11:45')).slot, 0)
+  assert.equal(scheduled(start, '3 11 * * *', date('09:10')).date, start)
+  assert.throws(() => scheduled(start, '35 17 * * *', date('09:10')))
+  assert.throws(() => scheduled(start, '5 22 * * *', date('23:30')))
   assert.equal(
-    scheduled(start, '35 8 * * *', new Date('2027-02-03T12:00Z')),
+    scheduled(start, '35 11 * * *', new Date('2027-02-03T12:00Z')),
     null,
   )
   assert.equal(
-    scheduled(start, '3 8 * * *', new Date('2027-02-03T11:06Z')).date,
+    scheduled(start, '3 11 * * *', new Date('2027-02-03T11:06Z')).date,
     '2027-02-02',
   )
   assert.equal(
-    scheduled('2027-06-01', '35 8 * * *', new Date('2027-06-02T12:36Z')).slot,
+    scheduled('2027-06-01', '35 11 * * *', new Date('2027-06-02T12:36Z')).slot,
     0,
   )
 })
@@ -306,6 +307,30 @@ test('el paso real de Bash valida ascendencia, SHA, rama y autorizaciones', () =
       assert.equal(p.status === 0, ok, p.stderr)
       if (ok) assert.equal(git('rev-parse', 'HEAD'), values.SIM_COMMIT)
     }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('La comprobación previa del horario funciona sin npm ci y rechaza una franja desconocida', () => {
+  const { spawnSync } = require('node:child_process')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'sim-cron-'))
+  try {
+    fs.mkdirSync(path.join(dir, 'sim'))
+    for (const file of ['schedule.cjs', 'plan.cjs'])
+      fs.copyFileSync(path.resolve(__dirname, '../../sim', file), path.join(dir, 'sim', file))
+    const yaml = readFileSync(__dirname + '/../../.github/workflows/sim.yml', 'utf8')
+    const cmd = yaml.match(/node -e "([^"]*windows\.has[^"]*)"/)[1]
+    const probe = (cron) => spawnSync(process.execPath, ['-e', cmd], {
+      cwd: dir, env: { SIM_CRON: cron }, encoding: 'utf8',
+    })
+    for (const cron of windows.keys()) {
+      const result = probe(cron)
+      assert.equal(result.status, 0, result.stderr)
+    }
+    assert.equal(probe('incorrecto').status, 1)
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }

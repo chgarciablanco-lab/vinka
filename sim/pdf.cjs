@@ -1,6 +1,7 @@
 const { jsPDF } = require('jspdf')
 const models = ['chatgpt', 'claude', 'gemini']
 function week(history, day) {
+  if (day === 0) return 'Ensayo del día 0 · Excluido de las cifras del mes'
   const n = Math.min(7, day)
   const last = history.at(-1)?.jornada
   const rows = last

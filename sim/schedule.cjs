@@ -1,16 +1,18 @@
-// Cron de Santiago. El disparador identifica la franja incluso si llega tarde.
+// Cron en UTC (GitHub no registró los horarios con «timezone»). Equivalen a la hora de Chile en verano (UTC−3, diciembre–marzo):
+// 07:30/07:45, 08:03 y 09:15 informe; 08:35/09:05 franja 0; 11:05/11:35 franja 1; 14:35/15:05 franja 2; 17:05/17:35/19:05 franja 3.
+// El horario seguro («earliest») se mide en hora de Chile. Con UTC−4 (abril en adelante) habría que sumar 1 h a los cron.
 const { dateAt } = require('./plan.cjs')
 const windows = new Map([
-  ['30,45 7 * * *', [-1, 450]],
-  ['3 8 * * *', [-1, 483]],
-  ['15 9 * * *', [-1, 555]],
-  ['35 8 * * *', [0, 515]],
-  ['5 9 * * *', [0, 545]],
-  ['5,35 11 * * *', [1, 665]],
-  ['35 14 * * *', [2, 875]],
-  ['5 15 * * *', [2, 905]],
-  ['5,35 17 * * *', [3, 1025]],
-  ['5 19 * * *', [3, 1145]],
+  ['30,45 10 * * *', [-1, 450]],
+  ['3 11 * * *', [-1, 483]],
+  ['15 12 * * *', [-1, 555]],
+  ['35 11 * * *', [0, 515]],
+  ['5 12 * * *', [0, 545]],
+  ['5,35 14 * * *', [1, 665]],
+  ['35 17 * * *', [2, 875]],
+  ['5 18 * * *', [2, 905]],
+  ['5,35 20 * * *', [3, 1025]],
+  ['5 22 * * *', [3, 1145]],
 ])
 function local(now) {
   const parts = Object.fromEntries(

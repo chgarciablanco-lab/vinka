@@ -1,5 +1,4 @@
 const { createHash } = require('node:crypto')
-const { jsPDF } = require('jspdf')
 const dateAt = (start, i) =>
   new Date(Date.parse(start + 'T12:00:00Z') + 86400000 * i)
     .toISOString()
@@ -26,6 +25,7 @@ function profiles(job) {
   }))
 }
 function cv(p) {
+  const { jsPDF } = require('jspdf')
   const doc = new jsPDF()
   doc.setFontSize(11).text('VINKA   /   PERFIL FICTICIO PARA PRUEBAS', 20, 22)
   doc.setFontSize(22).text(p.name, 20, 45)
