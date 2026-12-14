@@ -432,7 +432,12 @@ begin
     case when r.run_id is null then 'no tiene ninguna corrida registrada: GitHub no arrancó o el flujo se detuvo antes de empezar.'
          when r.status = 'en_curso' then 'sigue en curso desde las ' || to_char(r.started_at at time zone 'America/Santiago', 'HH24:MI') || '.'
          else 'terminó como «' || r.status || '». Hay acciones por conciliar antes de repetir escrituras.' end ||
-    ' La próxima franja recupera lo pendiente del mismo día si es seguro.', 'error', 'franja ' || p_slot || ' · día ' || d, false);
+    ' La próxima franja recupera lo pendiente del mismo día si es seguro.' ||
+    coalesce(' Último disparo desde la base: ' || (select to_char(x.at at time zone 'America/Santiago', 'HH24:MI') || ' → ' ||
+      coalesce(x.error, 'HTTP ' || r.status_code::text, 'sin respuesta de GitHub')
+      from sim.disparos x left join net._http_response r on r.id = x.request_id
+      where x.flujo = 'sim' and x.at >= now() - interval '6 hours' order by x.at desc limit 1) || '.', ''),
+    'error', 'franja ' || p_slot || ' · día ' || d, false);
 end $$;
 
 -- Aviso a las 08:30: igual que antes, pero deja constancia de lo enviado
@@ -493,3 +498,68 @@ end $v$;
 -- Depósito privado: solo la clave de servicio escribe; nadie lo lee desde la app. Copias cifradas, se conservan 7.
 insert into storage.buckets (id, name, public, file_size_limit) values ('respaldos', 'respaldos', false, 52428800)
 on conflict (id) do update set public = false;
+
+-- ═══ Disparo de los flujos desde la base (GitHub no ejecuta los «schedule» de este repositorio) ═══
+-- A las mismas horas UTC que la tabla de franjas (sim/schedule.cjs), pg_cron pide a GitHub ejecutar el flujo con
+-- workflow_dispatch en main, fase «auto» y el texto del cron en el campo «disparo». El flujo aplica las mismas
+-- comprobaciones de versión (SIM_COMMIT) y autorización (SIM_MONTH_ENABLED o SIM_DRY_RUN) que un disparo programado.
+-- Clave: token de GitHub con permiso solo de Actions sobre chgarciablanco-lab/vinka, guardado por Christian en Vault con el
+-- nombre «github_disparo». Interruptor: private.config 'sim_disparo' = 'prueba' (solo el flujo de la simulación) o
+-- 'activo' (también el respaldo); cualquier otro valor no envía nada.
+create table if not exists sim.disparos (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  flujo text not null check (flujo in ('sim', 'respaldo')),
+  cron text,
+  request_id bigint,
+  error text
+);
+alter table sim.disparos enable row level security;
+
+create or replace function sim.disparar(p_flujo text, p_cron text default null) returns void
+language plpgsql security definer set search_path = sim, public, private as $$
+declare modo text := coalesce((select value from private.config where key = 'sim_disparo'), '');
+        tok text; rid bigint; cuerpo jsonb;
+begin
+  if modo not in ('prueba', 'activo') or (p_flujo = 'respaldo' and modo <> 'activo') then return; end if;
+  if p_flujo not in ('sim', 'respaldo') then raise exception 'Flujo no permitido'; end if;
+  select decrypted_secret into tok from vault.decrypted_secrets where name = 'github_disparo';
+  if coalesce(tok, '') = '' then
+    insert into sim.disparos (flujo, cron, error) values (p_flujo, p_cron, 'sin token en Vault');
+    return;
+  end if;
+  cuerpo := case when p_flujo = 'sim'
+    then jsonb_build_object('ref', 'main', 'inputs', jsonb_build_object('fase', 'auto', 'disparo', p_cron))
+    else jsonb_build_object('ref', 'main') end;
+  select net.http_post(
+    url := 'https://api.github.com/repos/chgarciablanco-lab/vinka/actions/workflows/' ||
+           case when p_flujo = 'sim' then 'sim.yml' else 'sim-respaldo.yml' end || '/dispatches',
+    body := cuerpo,
+    headers := jsonb_build_object('Authorization', 'Bearer ' || tok, 'Accept', 'application/vnd.github+json',
+                                  'X-GitHub-Api-Version', '2022-11-28', 'User-Agent', 'vinka-simulador', 'Content-Type', 'application/json'),
+    timeout_milliseconds := 20000) into rid;
+  insert into sim.disparos (flujo, cron, request_id) values (p_flujo, p_cron, rid);
+end $$;
+revoke all on function sim.disparar(text, text) from public, anon, authenticated;
+
+-- Resultado de los disparos (GitHub responde 204 si aceptó). Solo service_role; no expone el token.
+create or replace function public.sim_disparos(p_desde timestamptz default now() - interval '1 day') returns jsonb
+language sql stable security definer set search_path = sim, public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('at', d.at, 'flujo', d.flujo, 'cron', d.cron, 'error', d.error,
+    'http', r.status_code, 'respuesta', left(r.content, 200)) order by d.at), '[]')
+  from sim.disparos d left join net._http_response r on r.id = d.request_id where d.at >= p_desde
+$$;
+revoke all on function public.sim_disparos(timestamptz) from public, anon, authenticated;
+grant execute on function public.sim_disparos(timestamptz) to service_role;
+
+do $d$
+declare c text; i int := 0;
+begin
+  perform cron.unschedule(jobid) from cron.job where jobname like 'sim_disparo_%';
+  foreach c in array array['30,45 10 * * *', '3 11 * * *', '15 12 * * *', '35 11 * * *', '5 12 * * *',
+                           '5,35 14 * * *', '35 17 * * *', '5 18 * * *', '5,35 20 * * *', '5 22 * * *'] loop
+    i := i + 1;
+    perform cron.schedule('sim_disparo_' || i, c, format('select sim.disparar(%L, %L)', 'sim', c));
+  end loop;
+  perform cron.schedule('sim_disparo_respaldo', '50 2 * * *', 'select sim.disparar(''respaldo'')');
+end $d$;
