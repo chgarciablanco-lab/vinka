@@ -115,7 +115,7 @@ async function main(env) {
   const now = new Date(),
     { date: today, minute } = local(now)
   const auto = process.argv[2] === 'auto'
-  const programmed = env.GITHUB_EVENT_NAME === 'schedule'
+  const programmed = require('./schedule.cjs').programado(env)
   const task = programmed
     ? scheduled(start, env.SIM_CRON, now)
     : auto

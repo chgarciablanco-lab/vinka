@@ -23,6 +23,11 @@ on:
         type: choice
         options: ['0', '1', '2', '3']
         default: '0'
+      disparo:
+        description: Solo para el disparo desde la base del simulador (texto exacto del cron). Dejar vacío a mano.
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -34,8 +39,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
-      FASE: ${{ (github.event_name == 'push' || (github.event_name == 'schedule' && vars.SIM_DRY_RUN == 'PRUEBA')) && 'verificar' || github.event_name == 'schedule' && 'auto' || inputs.fase }}
-      SIM_CRON: ${{ github.event.schedule }}
+      # Programada = schedule de GitHub o la partida que da la base del simulador (workflow_dispatch en main, fase auto y
+      # el texto del cron en «disparo»). Ambas siguen exactamente las mismas reglas de versión y autorización.
+      PROGRAMADO: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.fase == 'auto' && inputs.disparo != '')) && '1' || '' }}
+      FASE: ${{ (github.event_name == 'push' || ((github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.fase == 'auto' && inputs.disparo != '')) && vars.SIM_DRY_RUN == 'PRUEBA')) && 'verificar' || (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.fase == 'auto' && inputs.disparo != '')) && 'auto' || inputs.fase }}
+      SIM_CRON: ${{ github.event.schedule || inputs.disparo }}
       SIM_ENABLED: ${{ vars.SIM_ENABLED }}
       SIM_MONTH_ENABLED: ${{ vars.SIM_MONTH_ENABLED }}
       SIM_COMMIT: ${{ vars.SIM_COMMIT }}
@@ -44,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'schedule' && 'refs/heads/sim/motor-ats' || github.sha }}
+          ref: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.fase == 'auto' && inputs.disparo != '')) && 'refs/heads/sim/motor-ats' || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Comprobar autorización y fijar el código antes de usar secretos
@@ -53,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SIM_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SIM_COMMIT requiere el SHA completo"; exit 1; }
-          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+          if [[ "$PROGRAMADO" == 1 ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && "$SIM_MONTH_ENABLED" == AUTORIZADO ]]
             git merge-base --is-ancestor "$SIM_COMMIT" HEAD || { echo "::error::Versión ajena al historial del motor"; exit 1; }
             git checkout --detach "$SIM_COMMIT"
@@ -67,7 +75,7 @@ jobs:
           fi
           [[ "$(git rev-parse HEAD)" == "$SIM_COMMIT" && -f sim/schedule.cjs ]]
       - name: Comprobar horario sin abrir el mes
-        if: github.event_name == 'schedule' && env.FASE == 'verificar'
+        if: env.PROGRAMADO == '1' && env.FASE == 'verificar'
         run: |
           test -z "$SIM_MONTH_ENABLED"
           node -e "if (!require('./sim/schedule.cjs').windows.has(process.env.SIM_CRON)) process.exit(1)"
@@ -86,6 +94,7 @@ jobs:
         if: github.event_name != 'push' && env.FASE != 'verificar'
         run: node sim/run.cjs "$FASE"
         env:
+          SIM_PROGRAMADO: ${{ env.PROGRAMADO }}
           SIM_COVERS: ${{ runner.temp }}/portadas
           SIM_GEMINI_FREE: ${{ vars.SIM_GEMINI_FREE }}
           GEMINI_API_KEY: ${{ vars.SIM_GEMINI_FREE == 'CONFIRMADO' && (env.FASE == 'cierre' || env.FASE == 'auto') && secrets.GEMINI_API_KEY || '' }}

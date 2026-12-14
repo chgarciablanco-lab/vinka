@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const { readFileSync } = require('node:fs')
-const { scheduled, windows, authorize } = require('../../sim/schedule.cjs')
+const { scheduled, windows, authorize, programado } = require('../../sim/schedule.cjs')
 const { batch, coverage, reconcile } = require('../../sim/recovery.cjs')
 const { once } = require('../../sim/run.cjs')
 const { plan, profiles } = require('../../sim/plan.cjs')
@@ -278,6 +278,7 @@ test('el paso real de Bash valida ascendencia, SHA, rama y autorizaciones', () =
       SIM_COMMIT: pin,
       FASE: 'auto',
       SIM_ENABLED: '',
+      PROGRAMADO: '1',
     }
     const manual = {
       GITHUB_EVENT_NAME: 'workflow_dispatch',
@@ -286,6 +287,7 @@ test('el paso real de Bash valida ascendencia, SHA, rama y autorizaciones', () =
       SIM_COMMIT: current,
       FASE: 'ensayo',
       SIM_ENABLED: 'AUTORIZADO',
+      PROGRAMADO: '',
     }
     for (const [ok, patch] of [
       [true, {}],
@@ -296,6 +298,11 @@ test('el paso real de Bash valida ascendencia, SHA, rama y autorizaciones', () =
       [false, { ...manual, SIM_ENABLED: '' }],
       [false, { ...manual, SIM_COMMIT: pin }],
       [false, { ...manual, GITHUB_REF: 'refs/heads/main' }],
+      // Partida desde la base: workflow_dispatch marcado como programado, mismas reglas que el schedule
+      [true, { GITHUB_EVENT_NAME: 'workflow_dispatch' }],
+      [false, { GITHUB_EVENT_NAME: 'workflow_dispatch', SIM_MONTH_ENABLED: '' }],
+      [false, { GITHUB_EVENT_NAME: 'workflow_dispatch', GITHUB_REF: 'refs/heads/otra' }],
+      [false, { GITHUB_EVENT_NAME: 'workflow_dispatch', SIM_COMMIT: other }],
     ]) {
       git('checkout', '-q', '--detach', current)
       const values = { ...base, ...patch }
@@ -334,4 +341,39 @@ test('La comprobación previa del horario funciona sin npm ci y rechaza una fran
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
+})
+test('la partida desde la base sigue las mismas reglas que un schedule', () => {
+  const d = { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch', SIM_PROGRAMADO: '1' }
+  assert.ok(programado(d) && programado(env))
+  assert.ok(!programado({ ...d, SIM_PROGRAMADO: '' }))
+  assert.ok(!programado({ ...d, GITHUB_EVENT_NAME: 'push' }))
+  // Desde main, fase auto y versión fijada: igual que un schedule
+  assert.equal(authorize(d, sha, 'auto'), sha)
+  for (const patch of [
+    { SIM_MONTH_ENABLED: '' },
+    { GITHUB_REF: 'refs/heads/sim/motor-ats' },
+    { SIM_COMMIT: 'c'.repeat(40) },
+  ])
+    assert.throws(() => authorize({ ...d, ...patch }, sha, 'auto'))
+  for (const mode of ['actividad', 'cierre', 'ensayo'])
+    assert.throws(() => authorize(d, sha, mode))
+  // Un lanzamiento manual desde main sin marca de programada no pasa
+  assert.throws(() => authorize({ ...d, SIM_PROGRAMADO: '' }, sha, 'auto'))
+})
+test('el flujo marca como programada solo la partida en main con fase auto y disparo', () => {
+  const y = readFileSync(__dirname + '/../../.github/workflows/sim.yml', 'utf8')
+  const P = "(github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.fase == 'auto' && inputs.disparo != ''))"
+  assert.ok(y.includes('PROGRAMADO: ${{ ' + P + " && '1' || '' }}"))
+  assert.ok(y.includes("ref: ${{ " + P + " && 'refs/heads/sim/motor-ats' || github.sha }}"))
+  assert.ok(y.includes('SIM_CRON: ${{ github.event.schedule || inputs.disparo }}'))
+  assert.ok(y.includes('if [[ "$PROGRAMADO" == 1 ]]; then'))
+  assert.ok(y.includes('SIM_PROGRAMADO: ${{ env.PROGRAMADO }}'))
+  assert.ok(!/GITHUB_EVENT_NAME" == schedule/.test(y))
+})
+test('la base dispara exactamente los cron de la tabla de franjas', () => {
+  const sql = readFileSync(__dirname + '/../../infra/simulador/sim_schema.sql', 'utf8')
+  const m = sql.match(/foreach c in array array\[([^\]]+)\]/)
+  if (!m) return // el esquema con el disparo aún no está en esta rama
+  const crons = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])
+  assert.deepEqual([...crons].sort(), [...windows.keys()].sort())
 })

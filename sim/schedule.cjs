@@ -50,9 +50,16 @@ function scheduled(start, cron, now) {
     ? { mode: 'cierre', date: day }
     : { mode: 'actividad', date: day, slot }
 }
+// Programada: schedule de GitHub o partida desde la base (workflow_dispatch marcado por el flujo con SIM_PROGRAMADO=1)
+function programado(env) {
+  return (
+    env.GITHUB_EVENT_NAME === 'schedule' ||
+    (env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.SIM_PROGRAMADO === '1')
+  )
+}
 function authorize(env, head, mode) {
   const monthly = ['auto', 'actividad', 'cierre'].includes(mode)
-  const scheduledRun = env.GITHUB_EVENT_NAME === 'schedule'
+  const scheduledRun = programado(env)
   if (
     !/^[a-f0-9]{40}$/.test(head) ||
     head !== env.SIM_COMMIT ||
@@ -67,4 +74,4 @@ function authorize(env, head, mode) {
     throw Error('Fase, autorización, rama o versión incorrectas')
   return head
 }
-module.exports = { scheduled, local, windows, authorize }
+module.exports = { scheduled, local, windows, authorize, programado }
