@@ -37,3 +37,9 @@ psql … -d <copia_local> -f infra/simulador/verificar_aislamiento.sql
 Resultado en la base aislada local (12-12-2026): antes de configurar, 5 de 8 en `false` (incluidas 17 llamadas en cola hacia
 producción); después, 8 de 8 en `true`. Con la referencia de producción, `preparar.cjs` termina con código 2 y el SQL se
 niega a ejecutarse.
+
+## Respaldo diario y restauración (solo simulador)
+
+- `.github/workflows/sim-respaldo.yml` corre a las 23:50 de Chile durante el mes (`SIM_MONTH_ENABLED=AUTORIZADO`) o a mano. Copia los esquemas `public`, `sim` y `private` y los usuarios de `auth`, comprueba que la copia se puede leer, la cifra (AES-256, clave = secreto `SIM_PASSWORD_SEED`) y la guarda en el depósito privado `respaldos` del simulador. Conserva los 7 más recientes.
+- Nunca toca producción: se conecta con el usuario `postgres.invhedpvxkjdykyobgon` y además exige `private.config entorno = simulador`.
+- Restaurar (solo con autorización de Christian, sobre el simulador): descargar el archivo desde el panel de Storage, `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:CLAVE -in archivo.tgz.enc | tar -xzf -`, y `pg_restore --clean --if-exists --no-owner -d "<conexión del simulador>" sim-*.dump`; los usuarios con `pg_restore --data-only -d … auth.dump` sobre una base sin esos usuarios.
