@@ -3,26 +3,16 @@ on:
   push:
     branches: [sim/motor-ats]
   schedule:
-    - cron: '30,45 7 * * *'
-      timezone: America/Santiago
-    - cron: '3 8 * * *'
-      timezone: America/Santiago
-    - cron: '15 9 * * *'
-      timezone: America/Santiago
-    - cron: '35 8 * * *'
-      timezone: America/Santiago
-    - cron: '5 9 * * *'
-      timezone: America/Santiago
-    - cron: '5,35 11 * * *'
-      timezone: America/Santiago
-    - cron: '35 14 * * *'
-      timezone: America/Santiago
-    - cron: '5 15 * * *'
-      timezone: America/Santiago
-    - cron: '5,35 17 * * *'
-      timezone: America/Santiago
-    - cron: '5 19 * * *'
-      timezone: America/Santiago
+    - cron: '30,45 10 * * *'
+    - cron: '3 11 * * *'
+    - cron: '15 12 * * *'
+    - cron: '35 11 * * *'
+    - cron: '5 12 * * *'
+    - cron: '5,35 14 * * *'
+    - cron: '35 17 * * *'
+    - cron: '5 18 * * *'
+    - cron: '5,35 20 * * *'
+    - cron: '5 22 * * *'
   workflow_dispatch:
     inputs:
       fase:
