@@ -45,10 +45,13 @@ test('permisos separados, el ensayo no activa el mes', () => {
 })
 test('cada franja tiene varios disparos y se valida antes de recibir secretos', () => {
   const y = readFileSync(__dirname + '/../../.github/workflows/sim.yml', 'utf8')
-  const crons = [
-    ...y.matchAll(/cron: '([^']+)'/g),
-  ].map((m) => m[1])
-  assert.deepEqual(crons, [...windows.keys()])
+  // El calendario vive en la base: los cron de pg_cron deben ser exactamente las claves de la tabla de franjas
+  const sql = readFileSync(__dirname + '/../../infra/simulador/sim_schema.sql', 'utf8')
+  const lista = sql.match(/foreach c in array array\[([^\]]+)\]/)
+  assert.ok(lista, 'falta la lista de disparos en sim_schema.sql')
+  const crons = [...lista[1].matchAll(/'([^']+)'/g)].map((m) => m[1])
+  assert.deepEqual([...crons].sort(), [...windows.keys()].sort())
+  assert.equal(new Set(crons).size, crons.length)
   const counts = [0, 0, 0, 0, 0]
   for (const cron of crons) {
     const [mins, h] = cron.split(' ')
@@ -370,10 +373,13 @@ test('el flujo marca como programada solo la partida en main con fase auto y dis
   assert.ok(y.includes('SIM_PROGRAMADO: ${{ env.PROGRAMADO }}'))
   assert.ok(!/GITHUB_EVENT_NAME" == schedule/.test(y))
 })
-test('la base dispara exactamente los cron de la tabla de franjas', () => {
+test('ningún flujo del simulador tiene disparo nativo; el respaldo lo lanza la base', () => {
+  for (const f of ['sim.yml', 'sim-respaldo.yml']) {
+    const y = readFileSync(__dirname + '/../../.github/workflows/' + f, 'utf8')
+    const on = y.split('\njobs:')[0]
+    assert.ok(!/^\s*schedule:/m.test(on) && !/^\s*- cron:/m.test(on), f + ' no debe tener schedule')
+    assert.ok(/^\s*workflow_dispatch:/m.test(on), f + ' conserva el lanzamiento manual')
+  }
   const sql = readFileSync(__dirname + '/../../infra/simulador/sim_schema.sql', 'utf8')
-  const m = sql.match(/foreach c in array array\[([^\]]+)\]/)
-  if (!m) return // el esquema con el disparo aún no está en esta rama
-  const crons = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1])
-  assert.deepEqual([...crons].sort(), [...windows.keys()].sort())
+  assert.ok(sql.includes("cron.schedule('sim_disparo_respaldo', '50 2 * * *', 'select sim.disparar(''respaldo'')')"))
 })

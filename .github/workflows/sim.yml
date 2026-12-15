@@ -1,18 +1,9 @@
 name: Vinka ATS - ensayo controlado
+# Sin «schedule» nativo: GitHub los ejecutaba a deshora. El único calendario es la base del simulador (pg_cron →
+# workflow_dispatch con «disparo», ver infra/simulador/sim_schema.sql); GitHub solo ejecuta. Queda el lanzamiento manual.
 on:
   push:
     branches: [sim/motor-ats]
-  schedule:
-    - cron: '30,45 10 * * *'
-    - cron: '3 11 * * *'
-    - cron: '15 12 * * *'
-    - cron: '35 11 * * *'
-    - cron: '5 12 * * *'
-    - cron: '5,35 14 * * *'
-    - cron: '35 17 * * *'
-    - cron: '5 18 * * *'
-    - cron: '5,35 20 * * *'
-    - cron: '5 22 * * *'
   workflow_dispatch:
     inputs:
       fase:

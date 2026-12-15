@@ -1,10 +1,8 @@
 name: Simulador - respaldo diario
 # Copia cifrada de los datos del SIMULADOR (nunca producción) al depósito privado «respaldos» del propio simulador.
-# Corre a las 23:50 de Chile durante el mes autorizado (después del cierre de las 23:30) o a mano.
-# Cron en UTC (GitHub no registró los horarios con «timezone»): 02:50 UTC = 23:50 de Chile en verano (UTC−3).
+# Lo lanza la base del simulador a las 23:50 de Chile (pg_cron '50 2 * * *' UTC → workflow_dispatch) con sim_disparo = 'activo',
+# o se lanza a mano. Sin disparo nativo de GitHub: los ejecutaba a deshora.
 on:
-  schedule:
-    - cron: '50 2 * * *'
   workflow_dispatch:
 permissions:
   contents: read
