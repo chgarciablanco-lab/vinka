@@ -9,7 +9,7 @@ on:
       fase:
         type: choice
         required: true
-        options: [verificar, ensayo, actividad, cierre, auto]
+        options: [verificar, ensayo, actividad, cierre, auto, prueba-cierre]
       franja:
         type: choice
         options: ['0', '1', '2', '3']
@@ -40,6 +40,9 @@ jobs:
       SIM_COMMIT: ${{ vars.SIM_COMMIT }}
       SIM_START: ${{ vars.SIM_START }}
       SIM_SEED: ${{ vars.SIM_SEED }}
+      # Prueba única de cierre de una vacante publicada (sim/prueba-cierre.cjs): su propia autorización, su propia rama
+      SIM_PRUEBA_CIERRE: ${{ vars.SIM_PRUEBA_CIERRE }}
+      SIM_PRUEBA_COMMIT: ${{ vars.SIM_PRUEBA_COMMIT }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +54,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "$FASE" == prueba-cierre ]]; then
+            # No usa SIM_COMMIT ni toca la campaña: solo a mano, desde su rama y con su SHA exacto
+            [[ "$PROGRAMADO" != 1 && "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/feat/prueba-cierre-publicada \
+               && "$SIM_PRUEBA_CIERRE" == AUTORIZADO && "$SIM_PRUEBA_COMMIT" =~ ^[0-9a-f]{40}$ && "$GITHUB_SHA" == "$SIM_PRUEBA_COMMIT" ]] \
+              || { echo "::error::Prueba de cierre no autorizada"; exit 1; }
+            [[ "$(git rev-parse HEAD)" == "$SIM_PRUEBA_COMMIT" && -f sim/prueba-cierre.cjs ]]
+            exit 0
+          fi
           [[ "$SIM_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SIM_COMMIT requiere el SHA completo"; exit 1; }
           if [[ "$PROGRAMADO" == 1 ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && "$SIM_MONTH_ENABLED" == AUTORIZADO ]]
@@ -74,7 +85,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --ignore-scripts && npm ci --prefix sim --ignore-scripts
-      - run: node --test tests/sim/automation.cjs tests/sim/core.cjs tests/sim/gemini.cjs
+      - run: node --test tests/sim/automation.cjs tests/sim/core.cjs tests/sim/gemini.cjs tests/sim/prueba-cierre.cjs
       - run: npm run build && node tests/sim/browser.cjs && node tests/sim/flows.cjs
         env:
           VITE_SUPABASE_URL: https://invhedpvxkjdykyobgon.supabase.co

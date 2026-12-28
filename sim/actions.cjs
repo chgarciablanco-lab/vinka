@@ -211,7 +211,7 @@ async function screen(browser, event, save) {
         ? actor.kind === 'consultora'
           ? '/vacantes'
           : '/'
-        : type === 'proceso'
+        : type === 'proceso' || type === 'publicar'
           ? '/vacantes/nueva'
           : '/vacantes/' +
             event.jobId +
@@ -221,7 +221,7 @@ async function screen(browser, event, save) {
                 ? ''
                 : '/externos')
     await visit(path)
-    if (type === 'proceso') {
+    if (type === 'proceso' || type === 'publicar') {
       await page.getByPlaceholder('Ej.: Vendedor/a de tienda').fill(job.title)
       await page.locator('select').first().selectOption({ index: 1 })
       await page.getByText('Remota', { exact: true }).click()
@@ -235,8 +235,13 @@ async function screen(browser, event, save) {
         .fill(
           'Proceso de prueba interno para coordinación y seguimiento de actividades.',
         )
+      // «publicar» solo lo usa la prueba única de cierre (sim/prueba-cierre.cjs); el mes sigue guardando borradores.
+      if (type === 'publicar')
+        await page
+          .getByRole('checkbox', { name: /Confirmo que esta oferta es real/ })
+          .check()
       await snap('formulario')
-      await click('Guardar borrador')
+      await click(type === 'publicar' ? 'Publicar' : 'Guardar borrador')
       await page.waitForURL((u) => u.pathname !== path)
     } else if (['importar', 'duplicado'].includes(type)) {
       await click('Importar postulantes')
@@ -364,6 +369,11 @@ async function perform(admin, browser, e, save) {
   if (type === 'proceso') {
     const result = await screen(browser, e, save)
     await find()
+    return result
+  }
+  if (type === 'publicar') {
+    const result = await screen(browser, e, save)
+    if ((await find()).status !== 'published') throw Error('publicación')
     return result
   }
   const { id, status } = await find()

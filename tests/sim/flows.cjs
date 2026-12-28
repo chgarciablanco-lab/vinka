@@ -178,6 +178,17 @@ const user = {
       job.status = 'draft'
       assert.equal(rows.length, 5)
       assert.equal(jobs.length, 1)
+      // Publicación por pantalla: solo la usa la prueba única de cierre (sim/prueba-cierre.cjs)
+      await screen(
+        fake,
+        { actor, job, type: 'publicar' },
+        async (tag, b) => {
+          if (tag === 'fallo') fs.writeFileSync('/tmp/publicar-fallo.png', b)
+        },
+      )
+      assert.equal(jobs.length, 2)
+      assert.equal(jobs.at(-1).status, 'published')
+      console.log(actor.kind, 'publicación local OK')
     }
   } finally {
     await browser.close()
