@@ -22,11 +22,13 @@ function config(env, mode) {
       env.SIM_ANON_KEY &&
       env.SIM_SERVICE_ROLE_KEY,
   )
-  return authorize(
-    env,
-    execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
-    mode,
-  )
+  const head = execFileSync('git', ['rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim()
+  // La prueba única de cierre tiene su propia autorización y su propia rama (sim/prueba-cierre.cjs)
+  return mode === 'prueba-cierre'
+    ? require('./prueba-cierre.cjs').authorize(env, head)
+    : authorize(env, head, mode)
 }
 async function once(call, e, run, execute, inspect) {
   const p_key = e.key
@@ -108,6 +110,7 @@ async function once(call, e, run, execute, inspect) {
 async function main(env) {
   const sha = config(env, process.argv[2])
   if (process.argv[2] === 'ensayo') return ensayoMain(env, sha)
+  if (process.argv[2] === 'prueba-cierre') return pruebaCierreMain(env, sha)
   check(/^-?\d+$/.test(env.SIM_SEED || ''))
   const start = env.SIM_START,
     seed = Number(env.SIM_SEED),
@@ -327,6 +330,39 @@ async function ensayoMain(env, sha) {
       ' con fallo.',
   )
   if (r.fallidas) throw Error('acciones pendientes')
+}
+// Prueba única del cierre de una vacante publicada (empresa desechable, se borra en la misma corrida). Ver sim/prueba-cierre.cjs.
+async function pruebaCierreMain(env, sha) {
+  const { correr, servicio } = require('./prueba-cierre.cjs')
+  const admin = client(env.SIM_SERVICE_ROLE_KEY)
+  const call = (n, p) => rpc(admin, n, p)
+  const r = await correr({
+    sha,
+    call,
+    db: servicio(admin, ok),
+    store: (bucket, path, bytes, contentType) =>
+      ok(
+        admin.storage
+          .from(bucket)
+          .upload(path, bytes, { contentType, upsert: true }),
+      ),
+    launch: () =>
+      chromium.launch({
+        executablePath: env.SIM_CHROME || '/usr/bin/google-chrome',
+        args: ['--disable-quic'],
+      }),
+    perform: (browser, e, save) => perform(admin, browser, e, save),
+  })
+  // Solo el resultado: el registro de Actions de un repositorio público es visible para cualquiera.
+  console.log(
+    'Prueba de cierre: ' +
+      r.resultado +
+      ' · limpieza ' +
+      r.limpieza +
+      ' · cifras ' +
+      (r.cifras_restauradas ? 'restauradas' : 'distintas'),
+  )
+  if (r.resultado !== 'terminada') throw Error('prueba fallida')
 }
 if (require.main === module)
   main(process.env).catch(() => {

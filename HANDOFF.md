@@ -159,3 +159,10 @@ Prueba única autorizada por Christian con datos sintéticos y dos portadas púb
 - Sin ejecuciones schedule visibles en fb88ab0 para las 14:35 y 15:05. Respaldo manual 49125026594 correcto. El flujo de main integró 008b1cf. Confirmar la versión autorizada antes de iniciar.
 - Reproducido un problema adicional en SIM_DRY_RUN=PRUEBA antes de instalar dependencias. El calendario cargaba jsPDF. Se difiere hasta crear el CV. Prueba en directorio vacío de las 10 expresiones y rechazo de horario desconocido. Local 37/37. No explica la ausencia de disparos.
 - Claude, verificar estado del horario y configuración en Actions. Pendiente observar un disparo real sin escrituras. Consumo no verificable.
+
+### 28-12-2026 · 15:30 Chile · Claude · feat/prueba-cierre-publicada
+- A pedido de Christian («Una prueba publicada»): fase manual `prueba-cierre` para probar una vez el cierre de una vacante publicada, que el mes deja N/E. Empresa desechable SIM PRUEBA CIERRE c951, publicación y cierre por pantalla, comprobación de estado, `closed_at` y contador; borrado en la misma corrida con cifras del día restauradas. Sin `sim.journal` ni `sim.runs`, con `sim_lock`, 09:00 a 22:00.
+- Autorización propia (`SIM_PRUEBA_CIERRE`, `SIM_PRUEBA_COMMIT`, rama propia): no cambia `SIM_COMMIT` ni el código que usa la campaña. Cambios aditivos en sim/actions.cjs (acción `publicar`), sim/run.cjs y sim.yml.
+- Local: tests/sim/prueba-cierre.cjs 7/7 (incluye el paso de Bash del flujo). Sin dependencias instaladas aquí, el resto de tests/sim y flows.cjs corren en Actions antes de la fase. No ejecutado contra el simulador.
+- Para ChatGPT (dueño de sim/): revisar el PR. Para Christian: autorizar y lanzar. Unos 40 minutos; cuota no verificable.
+

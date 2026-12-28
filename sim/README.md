@@ -24,6 +24,20 @@ node tests/sim/flows.cjs
 - La base congela las cifras a las 23:30. El motor solo lee el cierre con sim_daily_stats y se detiene si falta. Las opiniones provienen exclusivamente de sim_opinions. El PDF y el JSON de operaciones se guardan en la raíz de los contenedores privados informes y evidencias. Las capturas van bajo la fecha. El JSON privado permanece en el simulador. Para la evaluación opcional de Gemini se construye un resumen independiente con campos permitidos.
 - Cada acción se registra antes de escribir. Repetir una franja no reejecuta claves existentes. Un corte durante una acción exige conciliar el efecto en Vinka antes de permitir un reintento. No hay recuperación automática de escrituras parciales. Revisar el registro privado y los archivos antes de reanudar. No cambiar semilla ni fecha. Nunca reutilizar el simulador con otra cohorte sin un reinicio aislado y autorizado.
 
+## Prueba única del cierre de una vacante publicada
+
+Pedida por Christian el 28-12-2026 para cubrir lo que el mes deja N/E. `node sim/run.cjs prueba-cierre` (fase
+`prueba-cierre` de sim.yml, solo a mano) crea la empresa desechable «SIM PRUEBA CIERRE c951», publica una vacante por
+pantalla, la cierra por pantalla y comprueba `status = 'closed'`, `closed_at` y que `procesos_cerrados` sube en 1. Después
+borra la vacante, la empresa y el usuario en la misma corrida y exige que las cifras del día (`sim_metrics`) vuelvan
+exactamente a su valor anterior. No escribe en `sim.journal` ni en `sim.runs`, espera el bloqueo del motor (`sim_lock`) y
+solo corre entre 09:00 y 22:00 de Chile con la jornada abierta. La vacante publicada existe unos segundos, solo en el
+simulador. Evidencia privada en `evidencias/prueba-cierre/AAAA-MM-DD.json` y sus capturas.
+
+Autorización propia, sin tocar `SIM_COMMIT` ni la campaña: variables `SIM_PRUEBA_CIERRE=AUTORIZADO` y
+`SIM_PRUEBA_COMMIT=<SHA completo>` y lanzamiento desde la rama `feat/prueba-cierre-publicada` con ese mismo SHA. Al
+terminar, borrar `SIM_PRUEBA_CIERRE`.
+
 ## Condiciones del ensayo y de la campaña
 
 1. Revisar el diff con Claude. Confirmar que la web muestra la franja, las funciones simuladas y los informes privados. Revalidar las ocho comprobaciones antes de escribir. No usar credenciales reales de clientes ni de producción.
